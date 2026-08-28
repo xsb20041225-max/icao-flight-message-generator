@@ -1,0 +1,2546 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="基于中国民航固定格式电报规定的 ICAO 飞行计划电报教学生成器">
+  <title>ICAO 飞行计划电报智能生成器</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #17212b;
+      --muted: #66727f;
+      --line: #d9dfe5;
+      --surface: #ffffff;
+      --canvas: #eef1f4;
+      --navy: #102633;
+      --navy-deep: #07151d;
+      --terminal: #0b1d26;
+      --terminal-line: #1f3a45;
+      --green: #55e6a5;
+      --green-dark: #087451;
+      --amber: #ffbe55;
+      --danger: #c83f49;
+      --focus: rgba(19, 122, 91, .18);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      color: var(--ink);
+      background: var(--canvas);
+      font-family: Inter, "Segoe UI", "Microsoft YaHei", Arial, sans-serif;
+      letter-spacing: 0;
+    }
+
+    button, input, select, textarea { letter-spacing: 0; }
+
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 1030;
+      min-height: 72px;
+      border-bottom: 1px solid #cfd6dc;
+      background: rgba(255, 255, 255, .97);
+      backdrop-filter: blur(10px);
+    }
+
+    .brand-mark {
+      display: grid;
+      width: 38px;
+      height: 38px;
+      place-items: center;
+      flex: 0 0 auto;
+      border-radius: 6px;
+      color: #fff;
+      background: var(--green-dark);
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .brand-subtitle {
+      margin: 3px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.2;
+    }
+
+    .learning-badge {
+      border: 1px solid #dfb76d;
+      border-radius: 999px;
+      color: #775113;
+      background: #fff7e8;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 9px;
+      white-space: nowrap;
+    }
+
+    .author-credit {
+      color: #697681;
+      font-size: 10px;
+      line-height: 1.2;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .author-credit strong {
+      display: block;
+      margin-top: 2px;
+      color: #26333d;
+      font-size: 13px;
+      font-weight: 750;
+    }
+
+    .workspace {
+      width: min(1520px, 100%);
+      margin: 0 auto;
+      padding: 20px 22px 34px;
+    }
+
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.14fr) minmax(390px, .86fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .form-pane {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface);
+    }
+
+    .pane-heading {
+      padding: 20px 22px 15px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .eyebrow {
+      margin: 0 0 5px;
+      color: var(--green-dark);
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    .pane-title {
+      margin: 0;
+      font-size: 21px;
+      font-weight: 750;
+    }
+
+    .pane-caption {
+      margin: 5px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .type-switcher-wrap {
+      overflow-x: auto;
+      scrollbar-width: thin;
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--line);
+      background: #f8fafb;
+    }
+
+    .decode-panel {
+      padding: 17px 22px;
+      border-top: 1px solid var(--line);
+      background: #f3f7f6;
+    }
+
+    .translation-panel {
+      margin: 14px 22px 0;
+      padding: 14px 16px 15px;
+      border: 1px solid #cfe3dc;
+      border-left: 3px solid #197357;
+      border-radius: 6px;
+      background: #f5faf8;
+    }
+
+    .translation-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 7px;
+    }
+
+    .translation-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      margin: 0;
+      color: #244d41;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .translation-title svg { width: 16px; height: 16px; }
+
+    .translation-meta {
+      color: #6a7e77;
+      font-family: "SFMono-Regular", Consolas, monospace;
+      font-size: 10px;
+      white-space: nowrap;
+    }
+
+    .translation-text {
+      margin: 0;
+      color: #304940;
+      font-size: 12px;
+      line-height: 1.75;
+      overflow-wrap: anywhere;
+    }
+
+    .decode-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .decode-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      margin: 0;
+      color: #244d41;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .decode-title svg { width: 16px; height: 16px; }
+
+    .decode-input {
+      min-height: 78px !important;
+      border-color: #b9cbc5;
+      background: #fff;
+      font-family: "Cascadia Mono", Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .decode-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 9px;
+    }
+
+    .decode-status {
+      color: #697780;
+      font-size: 11px;
+      line-height: 1.4;
+    }
+
+    .decode-status.success { color: #087451; font-weight: 700; }
+    .decode-status.error { color: var(--danger); font-weight: 700; }
+
+    .example-panel {
+      margin: 0 22px;
+      padding: 13px 14px 14px;
+      border: 1px solid #d7e4df;
+      border-radius: 6px;
+      background: #f7fbf9;
+    }
+
+    .example-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .example-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0;
+      color: #244d41;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .example-title svg { width: 15px; height: 15px; }
+
+    .example-meta {
+      color: #6a7e77;
+      font-family: "SFMono-Regular", Consolas, monospace;
+      font-size: 10px;
+      white-space: nowrap;
+    }
+
+    .example-message {
+      max-height: 132px;
+      margin: 0;
+      overflow: auto;
+      border: 1px solid #dce8e3;
+      border-radius: 4px;
+      color: #23463c;
+      background: #fff;
+      font-family: "Cascadia Mono", Consolas, monospace;
+      font-size: 11px;
+      line-height: 1.5;
+      padding: 9px 10px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .example-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 8px;
+      color: #7a858e;
+      font-size: 10px;
+    }
+
+    .type-switcher {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(84px, 1fr));
+      min-width: 560px;
+      gap: 6px;
+    }
+
+    .type-tab {
+      min-height: 50px;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      color: #4b5864;
+      background: transparent;
+      font-size: 12px;
+      line-height: 1.15;
+      transition: background-color .16s ease, border-color .16s ease, color .16s ease;
+    }
+
+    .type-tab strong {
+      display: block;
+      margin-bottom: 3px;
+      font-size: 14px;
+    }
+
+    .type-tab:hover { background: #edf3f1; }
+
+    .type-tab.active {
+      border-color: #1b795d;
+      color: #fff;
+      background: #146a52;
+      box-shadow: 0 2px 8px rgba(20, 106, 82, .16);
+    }
+
+    #formRoot { padding: 0 22px 2px; }
+
+    .form-section {
+      padding: 20px 0 17px;
+      border-bottom: 1px solid #e4e8eb;
+    }
+
+    .form-section:last-child { border-bottom: 0; }
+
+    .section-heading {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 12px;
+      margin-bottom: 15px;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 750;
+    }
+
+    .group-tag {
+      border-radius: 4px;
+      color: #356457;
+      background: #e8f3ef;
+      font-family: "SFMono-Regular", Consolas, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 6px;
+      white-space: nowrap;
+    }
+
+    .field-group-tag {
+      display: inline-block;
+      margin-left: 7px;
+      border: 1px solid #cfe3dc;
+      border-radius: 3px;
+      color: #356457;
+      background: #f2f8f5;
+      font-family: "SFMono-Regular", Consolas, monospace;
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1.25;
+      padding: 2px 5px;
+      vertical-align: 1px;
+      white-space: nowrap;
+    }
+
+    .form-label {
+      margin-bottom: 6px;
+      color: #34424e;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .required-mark { color: var(--danger); }
+
+    .form-control,
+    .form-select {
+      min-height: 42px;
+      border-color: #cdd5db;
+      border-radius: 5px;
+      color: #17212b;
+      font-size: 14px;
+      box-shadow: none;
+    }
+
+    textarea.form-control { min-height: 84px; resize: vertical; }
+
+    .form-control:focus,
+    .form-select:focus {
+      border-color: #1b795d;
+      box-shadow: 0 0 0 3px var(--focus);
+    }
+
+    .form-control::placeholder { color: #9aa5ae; }
+
+    .form-text {
+      margin-top: 5px;
+      color: #7a858e;
+      font-size: 11px;
+      line-height: 1.45;
+    }
+
+    .invalid-feedback {
+      margin-top: 4px;
+      font-size: 11px;
+    }
+
+    .input-group-text {
+      border-color: #cdd5db;
+      color: #68747d;
+      background: #f5f7f8;
+      font-family: "SFMono-Regular", Consolas, monospace;
+      font-size: 12px;
+    }
+
+    .readonly-value {
+      display: flex;
+      min-height: 42px;
+      align-items: center;
+      justify-content: space-between;
+      border: 1px solid #d7dde1;
+      border-radius: 5px;
+      color: #3d4952;
+      background: #f1f4f5;
+      padding: 0 12px;
+      font-size: 14px;
+    }
+
+    .readonly-value small { color: #7c8991; font-size: 10px; }
+
+    .time-wheel-shell {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 8px;
+      height: 166px;
+      overflow: hidden;
+      border: 1px solid #cdd5db;
+      border-radius: 6px;
+      background: #f8fafb;
+      user-select: none;
+    }
+
+    .time-wheel-shell::before,
+    .time-wheel-shell::after {
+      position: absolute;
+      z-index: 2;
+      right: 0;
+      left: 0;
+      height: 54px;
+      content: "";
+      pointer-events: none;
+    }
+
+    .time-wheel-shell::before {
+      top: 0;
+      background: linear-gradient(#f8fafb 20%, rgba(248, 250, 251, 0));
+    }
+
+    .time-wheel-shell::after {
+      bottom: 0;
+      background: linear-gradient(rgba(248, 250, 251, 0), #f8fafb 80%);
+    }
+
+    .time-wheel-focus {
+      position: absolute;
+      z-index: 1;
+      top: 65px;
+      right: 8px;
+      left: 8px;
+      height: 36px;
+      border-top: 1px solid #92b7aa;
+      border-bottom: 1px solid #92b7aa;
+      background: #eaf5f1;
+      pointer-events: none;
+    }
+
+    .time-wheel-column {
+      position: relative;
+      z-index: 3;
+      overflow-y: auto;
+      scroll-snap-type: y mandatory;
+      scrollbar-width: thin;
+      scrollbar-color: #97a9af transparent;
+      cursor: grab;
+      touch-action: pan-y;
+    }
+
+    .time-wheel-column.dragging { cursor: grabbing; scroll-snap-type: none; }
+
+    .time-wheel-list {
+      margin: 0;
+      padding: 65px 0;
+      list-style: none;
+    }
+
+    .time-option {
+      display: flex;
+      height: 36px;
+      cursor: pointer;
+      align-items: center;
+      justify-content: center;
+      scroll-snap-align: center;
+      border: 0;
+      color: #7d8990;
+      background: transparent;
+      font-family: "Cascadia Mono", Consolas, monospace;
+      font-size: 15px;
+      transition: color .12s ease, font-weight .12s ease;
+    }
+
+    .time-option.active {
+      color: #0d5e46;
+      font-size: 18px;
+      font-weight: 800;
+    }
+
+    .time-separator {
+      position: relative;
+      z-index: 4;
+      display: grid;
+      width: 18px;
+      place-items: center;
+      color: #315b50;
+      font-family: Consolas, monospace;
+      font-size: 20px;
+      font-weight: 800;
+      pointer-events: none;
+    }
+
+    .time-wheel-caption {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 6px;
+      color: #7b878f;
+      font-size: 10px;
+    }
+
+    .time-wheel-caption strong {
+      color: #315b50;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+    }
+
+    .capability-block + .capability-block { margin-top: 18px; }
+
+    .capability-title {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .capability-title h4 { margin: 0; font-size: 13px; font-weight: 800; }
+    .capability-title span { color: #77848c; font-family: Consolas, monospace; font-size: 10px; }
+
+    .capability-table-wrap {
+      max-height: 390px;
+      overflow: auto;
+      border: 1px solid #d1d9de;
+      border-radius: 6px;
+      background: #fff;
+    }
+
+    .capability-table {
+      width: 100%;
+      margin: 0;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 11px;
+    }
+
+    .capability-table th {
+      position: sticky;
+      z-index: 2;
+      top: 0;
+      border-bottom: 1px solid #ccd5da;
+      color: #4a5963;
+      background: #eef3f2;
+      padding: 8px 9px;
+      font-weight: 800;
+    }
+
+    .capability-table td {
+      border-bottom: 1px solid #e4e8eb;
+      color: #53616a;
+      padding: 7px 9px;
+      vertical-align: middle;
+    }
+
+    .capability-table tr:last-child td { border-bottom: 0; }
+    .capability-table .code-cell { width: 58px; color: #17212b; font-family: Consolas, monospace; font-size: 12px; font-weight: 800; }
+    .capability-table .choice-cell { width: 104px; }
+
+    .yes-no {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      overflow: hidden;
+      border: 1px solid #c9d2d7;
+      border-radius: 4px;
+    }
+
+    .yes-no button {
+      min-height: 28px;
+      border: 0;
+      color: #707d85;
+      background: #fff;
+      font-size: 10px;
+      font-weight: 750;
+    }
+
+    .yes-no button + button { border-left: 1px solid #d5dce0; }
+    .yes-no button.active-yes { color: #fff; background: #197357; }
+    .yes-no button.active-no { color: #49555d; background: #e9edef; }
+
+    .capability-error {
+      margin-top: 7px;
+      color: var(--danger);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .mod-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .mod-option input { position: absolute; opacity: 0; pointer-events: none; }
+
+    .mod-option label {
+      display: flex;
+      min-height: 54px;
+      cursor: pointer;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid #cfd7dc;
+      border-radius: 6px;
+      color: #46535d;
+      background: #fff;
+      padding: 9px 10px;
+      font-size: 12px;
+      line-height: 1.25;
+      transition: all .15s ease;
+    }
+
+    .mod-number {
+      display: grid;
+      width: 24px;
+      height: 24px;
+      flex: 0 0 auto;
+      place-items: center;
+      border-radius: 4px;
+      color: #31564b;
+      background: #eaf2ef;
+      font-family: Consolas, monospace;
+      font-weight: 800;
+    }
+
+    .mod-option input:checked + label {
+      border-color: #197357;
+      color: #114b3a;
+      background: #edf8f4;
+      box-shadow: inset 0 0 0 1px #197357;
+    }
+
+    .mod-option input:checked + label .mod-number {
+      color: #fff;
+      background: #197357;
+    }
+
+    .conditional-section {
+      margin-top: 14px;
+      padding: 16px;
+      border-left: 3px solid #278568;
+      background: #f7faf9;
+    }
+
+    .form-check-input:checked {
+      border-color: #197357;
+      background-color: #197357;
+    }
+
+    .action-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 22px;
+      border-top: 1px solid var(--line);
+      background: #f8fafb;
+    }
+
+    .btn {
+      min-height: 38px;
+      border-radius: 5px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .btn-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+    }
+
+    .btn-icon svg { width: 16px; height: 16px; }
+
+    .preview-column {
+      position: sticky;
+      top: 92px;
+    }
+
+    .terminal {
+      overflow: hidden;
+      border: 1px solid #1d3b47;
+      border-radius: 8px;
+      color: #d9e6e9;
+      background: var(--terminal);
+      box-shadow: 0 16px 38px rgba(16, 38, 51, .16);
+    }
+
+    .terminal-topbar {
+      display: flex;
+      min-height: 50px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      border-bottom: 1px solid var(--terminal-line);
+      background: var(--navy-deep);
+      padding: 0 16px;
+    }
+
+    .terminal-id {
+      display: flex;
+      min-width: 0;
+      align-items: center;
+      gap: 9px;
+      color: #a7bec6;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+    }
+
+    .terminal-id svg { width: 15px; height: 15px; color: var(--green); }
+
+    .terminal-clock {
+      color: var(--amber);
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .terminal-body {
+      min-height: 430px;
+      padding: 24px 22px;
+      background-image: linear-gradient(rgba(85, 230, 165, .025) 1px, transparent 1px);
+      background-size: 100% 26px;
+    }
+
+    .terminal-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 17px;
+    }
+
+    .terminal-label span:first-child {
+      color: #7d99a3;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 11px;
+    }
+
+    .validation-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--amber);
+      font-size: 11px;
+      font-weight: 750;
+      white-space: nowrap;
+    }
+
+    .validation-status.valid { color: var(--green); }
+    .validation-status svg { width: 14px; height: 14px; }
+
+    #messagePreview {
+      min-height: 260px;
+      margin: 0;
+      color: var(--green);
+      font-family: "Cascadia Mono", Consolas, "Courier New", monospace;
+      font-size: 15px;
+      line-height: 1.75;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      text-shadow: 0 0 12px rgba(85, 230, 165, .08);
+    }
+
+    .terminal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      border-top: 1px solid var(--terminal-line);
+      background: #0d2029;
+      padding: 14px 16px;
+    }
+
+    .format-meta {
+      min-width: 0;
+      color: #79909a;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 10px;
+      line-height: 1.4;
+    }
+
+    .btn-copy {
+      flex: 0 0 auto;
+      border-color: var(--green);
+      color: #062117;
+      background: var(--green);
+    }
+
+    .btn-copy:hover:not(:disabled) {
+      border-color: #75efb8;
+      color: #062117;
+      background: #75efb8;
+    }
+
+    .btn-copy:disabled {
+      border-color: #35515b;
+      color: #7a929a;
+      background: #233a43;
+      opacity: 1;
+    }
+
+    .reference-strip {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 11px;
+      margin-top: 13px;
+      color: #61707a;
+      font-size: 11px;
+      line-height: 1.55;
+      padding: 0 3px;
+    }
+
+    .reference-strip svg {
+      width: 16px;
+      height: 16px;
+      margin-top: 1px;
+      color: #63727c;
+    }
+
+    .toast-container { z-index: 1090; }
+
+    .toast {
+      border: 1px solid #2c6e59;
+      border-radius: 6px;
+      color: #fff;
+      background: #164c3d;
+    }
+
+    @media (max-width: 1100px) {
+      .workspace-grid { grid-template-columns: minmax(0, 1fr) 390px; }
+      .mod-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 900px) {
+      .workspace { padding: 14px 14px 28px; }
+      .workspace-grid { grid-template-columns: 1fr; }
+      .preview-column { position: static; order: -1; }
+      .terminal-body { min-height: 300px; }
+      #messagePreview { min-height: 170px; }
+    }
+
+    @media (max-width: 575.98px) {
+      .app-header { min-height: 64px; }
+      .brand-subtitle { display: none; }
+      .brand-title { max-width: 210px; font-size: 15px; }
+      .learning-badge { padding: 4px 7px; font-size: 10px; }
+      .author-credit { display: none; }
+      .workspace { padding: 10px 0 24px; }
+      .form-pane, .terminal { border-right: 0; border-left: 0; border-radius: 0; }
+      .pane-heading, .decode-panel, #formRoot { padding-right: 16px; padding-left: 16px; }
+      .translation-panel { margin-right: 16px; margin-left: 16px; }
+      .example-panel { margin-right: 16px; margin-left: 16px; }
+      .pane-title { font-size: 19px; }
+      .terminal-body { padding: 19px 16px; }
+      #messagePreview { font-size: 13px; }
+      .terminal-footer, .action-bar { align-items: stretch; flex-direction: column; }
+      .terminal-footer .btn, .action-bar .btn { width: 100%; }
+      .action-bar > div { display: grid !important; grid-template-columns: 1fr 1fr; width: 100%; }
+      .mod-grid { grid-template-columns: 1fr 1fr; }
+      .decode-actions { align-items: stretch; flex-direction: column; }
+      .decode-actions > div { display: grid !important; grid-template-columns: 1fr 1fr; width: 100%; }
+      .decode-actions .btn { width: 100%; }
+      .capability-table .choice-cell { width: 96px; }
+      .reference-strip { padding: 0 14px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="container-fluid h-100 px-3 px-md-4">
+      <div class="d-flex align-items-center justify-content-between gap-3 py-3">
+        <div class="d-flex align-items-center gap-3 min-w-0">
+          <div class="brand-mark" aria-hidden="true"><i data-lucide="plane"></i></div>
+          <div>
+            <h1 class="brand-title">ICAO 飞行计划电报智能生成器</h1>
+            <p class="brand-subtitle">FLIGHT MOVEMENT MESSAGE WORKBENCH</p>
+          </div>
+        </div>
+        <div class="d-flex align-items-center gap-3">
+          <div class="author-credit">设计与开发<strong>徐圣博</strong></div>
+          <span class="learning-badge">教学演示</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <div class="workspace-grid">
+      <section class="form-pane" aria-labelledby="formTitle">
+        <div class="pane-heading">
+          <p class="eyebrow">Message Composer</p>
+          <h2 class="pane-title" id="formTitle">领航计划报</h2>
+          <p class="pane-caption" id="formCaption">建立完整飞行计划，按 ICAO 固定格式自动编排。</p>
+        </div>
+
+        <div class="type-switcher-wrap">
+          <div class="type-switcher" id="typeSwitcher" role="tablist" aria-label="电报类型"></div>
+        </div>
+
+        <div id="translationRoot"></div>
+        <div id="exampleRoot"></div>
+
+        <form id="telegramForm" novalidate>
+          <div id="formRoot"></div>
+          <div class="action-bar">
+            <span class="small text-secondary" id="formProgress">正在检查字段...</span>
+            <div class="d-flex gap-2">
+              <button class="btn btn-outline-secondary btn-icon" type="button" id="resetBtn">
+                <i data-lucide="rotate-ccw"></i><span>重置</span>
+              </button>
+              <button class="btn btn-outline-success btn-icon" type="button" id="exampleBtn">
+                <i data-lucide="flask-conical"></i><span>载入示例</span>
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <div class="decode-panel" aria-labelledby="decodeTitle">
+          <div class="decode-heading">
+            <h3 class="decode-title" id="decodeTitle"><i data-lucide="scan-text"></i><span>反向粘贴解读</span></h3>
+            <span class="group-tag">6 类报文</span>
+          </div>
+          <textarea class="form-control decode-input" id="decodeInput" placeholder="在此粘贴 (FPL-...)、(CHG-...) 等固定格式电报"></textarea>
+          <div class="decode-actions">
+            <span class="decode-status" id="decodeStatus">粘贴报文后可自动切换类型并回填字段</span>
+            <div class="d-flex gap-2">
+              <button class="btn btn-outline-secondary btn-icon" type="button" id="pasteBtn">
+                <i data-lucide="clipboard-paste"></i><span>读取剪贴板</span>
+              </button>
+              <button class="btn btn-success btn-icon" type="button" id="decodeBtn">
+                <i data-lucide="wand-sparkles"></i><span>一键解读</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="preview-column" aria-label="电报预览">
+        <div class="terminal">
+          <div class="terminal-topbar">
+            <div class="terminal-id"><i data-lucide="radio-tower"></i><span>AFTN / DRAFT CHANNEL</span></div>
+            <time class="terminal-clock" id="utcClock">UTC --:--:--</time>
+          </div>
+          <div class="terminal-body">
+            <div class="terminal-label">
+              <span id="previewLabel">FPL MESSAGE / LIVE PREVIEW</span>
+              <span class="validation-status" id="validationStatus"><i data-lucide="circle-alert"></i><span>报文待完善</span></span>
+            </div>
+            <pre id="messagePreview" aria-live="polite"></pre>
+          </div>
+          <div class="terminal-footer">
+            <div class="format-meta"><span id="charCount">0 CHAR</span><br>ICAO FIXED FORMAT / UPPERCASE</div>
+            <button class="btn btn-copy btn-icon" type="button" id="copyBtn" disabled>
+              <i data-lucide="copy"></i><span>一键复制电报</span>
+            </button>
+          </div>
+        </div>
+        <div class="reference-strip">
+          <i data-lucide="shield-alert"></i>
+          <span>本工具用于格式学习与面试演示，不替代运行控制系统、航行情报资料或正式拍发流程。</span>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <div class="toast-container position-fixed bottom-0 end-0 p-3">
+    <div class="toast align-items-center" id="copyToast" role="status" aria-live="polite" aria-atomic="true">
+      <div class="d-flex">
+        <div class="toast-body d-flex align-items-center gap-2"><i data-lucide="check-circle-2"></i><span>电报已复制到剪贴板</span></div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="关闭"></button>
+      </div>
+    </div>
+  </div>
+
+  <datalist id="aircraftTypes">
+    <option value="A319"><option value="A320"><option value="A321"><option value="A332">
+    <option value="A333"><option value="A359"><option value="B738"><option value="B744">
+    <option value="B748"><option value="B77W"><option value="B789"><option value="C919">
+    <option value="ARJ21"><option value="E190"><option value="CRJ9"><option value="B38M">
+  </datalist>
+  <datalist id="airports">
+    <option value="ZBAA" label="北京首都"><option value="ZBAD" label="北京大兴">
+    <option value="ZSPD" label="上海浦东"><option value="ZSSS" label="上海虹桥">
+    <option value="ZGGG" label="广州白云"><option value="ZGSZ" label="深圳宝安">
+    <option value="ZUUU" label="成都双流"><option value="ZUTF" label="成都天府">
+    <option value="ZLXY" label="西安咸阳"><option value="ZPPP" label="昆明长水">
+    <option value="ZSHC" label="杭州萧山"><option value="ZSNJ" label="南京禄口">
+    <option value="ZHHH" label="武汉天河"><option value="VHHH" label="香港国际">
+    <option value="VMMC" label="澳门国际"><option value="RCTP" label="台北桃园">
+  </datalist>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <script>
+    (() => {
+      'use strict';
+
+      const PLACEHOLDER = '____';
+
+      const options = {
+        flightRule: [['I', 'I - 仪表飞行'], ['V', 'V - 目视飞行'], ['Y', 'Y - 先仪表后目视'], ['Z', 'Z - 先目视后仪表']],
+        flightType: [['S', 'S - 定期航班'], ['N', 'N - 非定期运输'], ['G', 'G - 通用航空'], ['M', 'M - 军用飞行'], ['X', 'X - 其他']],
+        wake: [['H', 'H - 重型'], ['M', 'M - 中型'], ['L', 'L - 轻型']],
+        ssrMode: [['', '不填写'], ['A', 'A 模式'], ['C', 'C 模式']],
+        speedUnit: [['K', 'K - 千米/小时'], ['N', 'N - 海里/小时'], ['M', 'M - 马赫数']],
+        levelUnit: [['S', 'S - 10 米高度层'], ['M', 'M - 10 米海拔高度'], ['F', 'F - 100 英尺高度层'], ['A', 'A - 100 英尺海拔高度'], ['VFR', 'VFR - 非管制目视飞行']],
+        levelInputUnit: [['M', '米（m）'], ['FT', '英尺（ft）']],
+        sts: [['', '无特殊处理'], ['ALTRV', 'ALTRV - 预留高度运行'], ['ATFMX', 'ATFMX - 流量管理豁免'], ['FFR', 'FFR - 灭火'], ['FLTCK', 'FLTCK - 飞行校验'], ['HAZMAT', 'HAZMAT - 危险品'], ['HEAD', 'HEAD - 国家领导人'], ['HOSP', 'HOSP - 医疗飞行'], ['HUM', 'HUM - 人道主义'], ['MEDEVAC', 'MEDEVAC - 医疗紧急疏散'], ['NONRVSM', 'NONRVSM - 无 RVSM 能力'], ['SAR', 'SAR - 搜索救援'], ['STATE', 'STATE - 国家航空器']],
+        per: [['', '不填写'], ['A', 'A'], ['B', 'B'], ['C', 'C'], ['D', 'D'], ['E', 'E'], ['H', 'H']]
+      };
+
+      const equipmentCapabilities = [
+        ['N', '未载有通信、导航、进近设备，或设备不工作'],
+        ['S', '标准通信、导航、进近设备工作正常'],
+        ['A', 'GBAS 着陆系统'], ['B', 'LPV 星基增强垂直引导进近'], ['C', '罗兰 C'], ['D', '测距仪 DME'],
+        ['E1', 'FMC、航路点位置报告与 ATN VDL 模式 2 数据链'], ['E2', 'D-FIS 数据链飞行情报服务'], ['E3', '起飞前放行 PDC（ACARS）'],
+        ['F', '自动定向仪 ADF'], ['G', '全球导航卫星系统 GNSS'], ['H', '高频无线电话 HF RTF'], ['I', '惯性导航'],
+        ['J1', 'CPDLC ATN VDL 模式 2'], ['J2', 'CPDLC FANS 1/A 高频数据链'], ['J3', 'CPDLC FANS 1/A VDL 模式 A'],
+        ['J4', 'CPDLC FANS 1/A VDL 模式 2'], ['J5', 'CPDLC FANS 1/A 卫星通信（Inmarsat）'],
+        ['J6', 'CPDLC FANS 1/A 卫星通信（MTSAT）'], ['J7', 'CPDLC FANS 1/A 卫星通信（Iridium）'],
+        ['K', '微波着陆系统 MLS'], ['L', '仪表着陆系统 ILS'], ['M1', '空管无线电话与卫星通信（Inmarsat）'],
+        ['M2', '空管无线电话与卫星通信（MTSAT）'], ['M3', '空管无线电话与卫星通信（Iridium）'], ['O', '全向信标 VOR'],
+        ['P1', '保留给所需通信性能 RCP'], ['P2', '保留给所需通信性能 RCP'], ['P3', '保留给所需通信性能 RCP'],
+        ['P4', '保留给所需通信性能 RCP'], ['P5', '保留给所需通信性能 RCP'], ['P6', '保留给所需通信性能 RCP'],
+        ['P7', '保留给所需通信性能 RCP'], ['P8', '保留给所需通信性能 RCP'], ['P9', '保留给所需通信性能 RCP'],
+        ['R', '获得基于性能导航 PBN 批准'], ['T', '塔康 TACAN'], ['U', '特高频无线电话 UHF RTF'], ['V', '甚高频无线电话 VHF RTF'],
+        ['W', '获得缩小垂直间隔 RVSM 批准'], ['X', '获得最低导航性能规范 MNPS 批准'], ['Y', '甚高频 8.33 kHz 频道间隔能力'], ['Z', '携带其他设备或能力']
+      ];
+
+      const surveillanceCapabilities = [
+        ['N', '没有应答机'], ['A', '应答机 A 模式'], ['C', '应答机 A 模式和 C 模式'],
+        ['S', 'S 模式，具有气压高度和航空器识别能力'], ['P', 'S 模式，具有气压高度但无航空器识别'],
+        ['I', 'S 模式，具有航空器识别但无气压高度'], ['X', 'S 模式，无航空器识别和气压高度'],
+        ['E', 'S 模式，具有航空器识别、气压高度和 ADS-B'], ['H', 'S 模式，具有航空器识别、气压高度和增强监视'],
+        ['L', 'S 模式，具有航空器识别、气压高度、ADS-B 和增强监视'],
+        ['B1', '1090 MHz ADS-B，仅发送'], ['B2', '1090 MHz ADS-B，发送和接收'],
+        ['U1', 'UAT ADS-B，仅发送'], ['U2', 'UAT ADS-B，发送和接收'],
+        ['V1', 'VDL 模式 4 ADS-B，仅发送'], ['V2', 'VDL 模式 4 ADS-B，发送和接收'],
+        ['D1', '具有 FANS 1/A 能力的契约式自动相关监视 ADS-C'], ['G1', '具有航空电信网能力的契约式自动相关监视 ADS-C']
+      ];
+
+      const equipmentOrder = equipmentCapabilities.map(([code]) => code);
+      const surveillanceOrder = surveillanceCapabilities.map(([code]) => code);
+      const surveillancePrimaryCodes = ['A', 'C', 'S', 'P', 'I', 'X', 'E', 'H', 'L'];
+
+      const fieldCatalog = {
+        callsign: { label: '航空器识别标志', group: '编组 7', placeholder: 'CCA1532', required: true, max: 7, pattern: /^[A-Z0-9]{2,7}$/, error: '请输入 2-7 位字母或数字。' },
+        ssrMode: { label: 'SSR 模式', group: '编组 7', type: 'select', options: options.ssrMode, col: 3 },
+        ssrCode: { label: 'SSR 编码', group: '编组 7', placeholder: '0254', max: 4, col: 3, inputmode: 'numeric', pattern: /^\d{4}$/, error: 'SSR 编码应为 4 位数字。', pairedWith: 'ssrMode' },
+        flightRule: { label: '飞行规则', group: '编组 8', type: 'select', options: options.flightRule, required: true, col: 6 },
+        flightType: { label: '飞行种类', group: '编组 8', type: 'select', options: options.flightType, required: true, col: 6 },
+        aircraftCount: { label: '航空器数量', group: '编组 9', type: 'number', min: 1, maxNumber: 1, placeholder: '1', col: 4, readonly: true, help: '当前版本固定为单架，报文中省略数量。' },
+        aircraftType: { label: '机型代码', group: '编组 9', placeholder: 'A320', list: 'aircraftTypes', required: true, max: 4, col: 4, pattern: /^[A-Z0-9]{2,4}$/, error: '请输入 2-4 位 ICAO 机型代码。' },
+        wake: { label: '尾流等级', group: '编组 9', type: 'select', options: options.wake, required: true, col: 4 },
+        equipment: { label: '通信/导航/进近设备', group: '编组 10', placeholder: 'SDE3FGHIJ4J5M1RWY', required: true, max: 32, col: 7, pattern: /^[A-Z0-9]+$/, error: '仅可填写连续的字母和数字。' },
+        surveillance: { label: '监视设备与能力', group: '编组 10', placeholder: 'LB1D1', required: true, max: 20, col: 5, pattern: /^[A-Z0-9]+$/, error: '仅可填写连续的字母和数字，最多 20 位。' },
+        equipmentManual: { label: '手动补充通信/导航代码', group: '编组 10', placeholder: '例如 Z 或其他批准代码', max: 32, pattern: /^[A-Z0-9]*$/, error: '仅可填写连续的字母和数字。', help: '表格未覆盖的代码可在此补充；系统会原样放入编组 10。' },
+        surveillanceManual: { label: '手动补充监视代码', group: '编组 10', placeholder: '例如 G1', max: 20, pattern: /^[A-Z0-9]*$/, error: '仅可填写连续的字母和数字。', help: '表格未覆盖的代码可在此补充；系统会原样放入编组 10。' },
+        chgEquipmentManual: { label: '手动补充通信/导航代码', group: '编组 10', placeholder: '例如 Z 或其他批准代码', max: 32, pattern: /^[A-Z0-9]*$/, error: '仅可填写连续的字母和数字。', help: '表格未覆盖的代码可在此补充；系统会原样放入修改后的编组 10。' },
+        chgSurveillanceManual: { label: '手动补充监视代码', group: '编组 10', placeholder: '例如 G1', max: 20, pattern: /^[A-Z0-9]*$/, error: '仅可填写连续的字母和数字。', help: '表格未覆盖的代码可在此补充；系统会原样放入修改后的编组 10。' },
+        departureAirport: { label: '起飞机场', group: '编组 13', placeholder: 'ZSPD', list: 'airports', required: true, max: 4, pattern: /^[A-Z]{4}$/, error: '请输入 4 位 ICAO 机场代码。' },
+        departureTime: { label: '离港 UTC 时间', group: '编组 13', type: 'timeWheel', required: true, pattern: /^(?:[01]\d|2[0-3])[0-5]\d$/, error: '请选择有效 UTC 时间。' },
+        speedUnit: { label: '巡航速度单位', group: '编组 15', type: 'select', options: options.speedUnit, required: true, col: 4 },
+        speedValue: { label: '巡航速度', group: '编组 15', placeholder: '0859', required: true, max: 4, inputmode: 'numeric', col: 4, pattern: /^\d{3,4}$/, error: '请输入数字。', help: 'K、N 速度填写 4 位数字；M（马赫数）填写 3 位数字。' },
+        levelInputUnit: { label: '实际高度输入单位', group: '编组 15', type: 'select', options: options.levelInputUnit, required: true, col: 4 },
+        levelUnit: { label: '报文高度格式', group: '编组 15', type: 'select', options: options.levelUnit, required: true, col: 4 },
+        levelValue: { label: '实际巡航高度', group: '编组 15', placeholder: '11400', max: 6, inputmode: 'decimal', col: 4, required: true, pattern: /^\d+(?:\.\d+)?$/, error: '请输入正数高度，例如 11400。' },
+        route: { label: '航路', group: '编组 15', type: 'textarea', placeholder: 'PIKAS G330 PIMOL A593 BTO W82 DOGAR', required: true, col: 12, pattern: /^[A-Z0-9 .+\/-]+$/, error: '航路中包含不支持的字符。', help: '航路点、航路代号和 DCT 之间使用空格分隔。' },
+        destinationAirport: { label: '目的地机场', group: '编组 16', placeholder: 'ZBAA', list: 'airports', required: true, max: 4, pattern: /^[A-Z]{4}$/, error: '请输入 4 位 ICAO 机场代码。' },
+        eet: { label: '预计总飞行时间', group: '编组 16', placeholder: '0153', required: true, max: 4, inputmode: 'numeric', pattern: /^\d{2}[0-5]\d$/, error: '格式为 HHMM，分钟应小于 60。' },
+        alternate1: { label: '第一备降机场', group: '编组 16', placeholder: 'ZBYN', list: 'airports', max: 4, pattern: /^[A-Z]{4}$/, error: '请输入 4 位 ICAO 机场代码。' },
+        alternate2: { label: '第二备降机场', group: '编组 16', placeholder: 'ZBTJ', list: 'airports', max: 4, pattern: /^[A-Z]{4}$/, error: '请输入 4 位 ICAO 机场代码。' },
+        sts: { label: '特殊处理原因 STS/', group: '编组 18', type: 'select', options: options.sts },
+        pbn: { label: '导航能力 PBN/', group: '编组 18', placeholder: 'A1B2B3B4B5D1L1', max: 16, pattern: /^[A-Z0-9]+$/, error: 'PBN 最多 16 位，不能包含空格。' },
+        nav: { label: '补充导航能力 NAV/', group: '编组 18', placeholder: 'ABAS', max: 40, pattern: /^[A-Z0-9 ]+$/, error: '仅可填写字母、数字和空格。' },
+        dof: { label: '执行日期 DOF/', group: '编组 18', placeholder: '121119', max: 6, inputmode: 'numeric', pattern: /^\d{6}$/, error: '请输入 YYMMDD 六位日期。', dateYYMMDD: true },
+        reg: { label: '航空器注册标志 REG/', group: '编组 18', placeholder: 'B6513', max: 12, pattern: /^[A-Z0-9-]+$/, error: '注册标志仅可包含字母、数字和连字符。' },
+        boundaryEet: { label: '边界累计时间 EET/', group: '编组 18', placeholder: 'ZBPE0112', max: 40, pattern: /^[A-Z0-9 ]+$/, error: '仅可填写字母、数字和空格。' },
+        sel: { label: '选择呼叫编码 SEL/', group: '编组 18', placeholder: 'KMAL', max: 4, pattern: /^[A-Z]{4}$/, error: 'SEL 应为 4 位字母。' },
+        per: { label: '航空器性能 PER/', group: '编组 18', type: 'select', options: options.per },
+        rif: { label: '修改后航路 RIF/', group: '编组 18', placeholder: 'FRT N640 ZBYN', max: 80, pattern: /^[A-Z0-9 .+\/-]+$/, error: 'RIF 中包含不支持的字符。' },
+        rmk: { label: '备注 RMK/', group: '编组 18', placeholder: 'TCAS', max: 120, pattern: /^[A-Z0-9 .+\/-]+$/, error: '备注中包含不支持的字符。' },
+        rawOther: { label: '其他标准数据项', group: '编组 18', placeholder: 'OPR/CCA CODE/780ABC', max: 160, pattern: /^[A-Z0-9 .+\/-]+$/, error: '数据项中包含不支持的字符。', help: '按“标识符/内容”填写，多个数据项以空格分隔。' },
+        referenceTime: { label: '原计划 EOBT', group: '编组 13', type: 'timeWheel', required: true, pattern: /^(?:[01]\d|2[0-3])[0-5]\d$/, error: '请选择有效 UTC 时间。' },
+        newEobt: { label: '新的 EOBT', group: '编组 13', type: 'timeWheel', required: true, pattern: /^(?:[01]\d|2[0-3])[0-5]\d$/, error: '请选择有效 UTC 时间。' },
+        actualDepartureTime: { label: '实际起飞 UTC 时间', group: '编组 13', type: 'timeWheel', required: true, pattern: /^(?:[01]\d|2[0-3])[0-5]\d$/, error: '请选择有效 UTC 时间。' },
+        arrivalAirport: { label: '落地机场', group: '编组 17', placeholder: 'VHHH', list: 'airports', required: true, max: 4, pattern: /^[A-Z]{4}$/, error: '请输入 4 位 ICAO 机场代码。' },
+        arrivalTime: { label: '实际落地 UTC 时间', group: '编组 17', type: 'timeWheel', required: true, pattern: /^(?:[01]\d|2[0-3])[0-5]\d$/, error: '请选择有效 UTC 时间。' },
+        diverted: { label: '备降或返航', group: '编组 16 / 17', type: 'switch', help: '启用后在编组 16 中加入原计划目的地。' },
+        plannedDestination: { label: '原计划目的地', group: '编组 16', placeholder: 'VHHH', list: 'airports', max: 4, pattern: /^[A-Z]{4}$/, error: '请输入 4 位 ICAO 机场代码。' },
+        chgGroup18: { label: '修改后的完整编组 18', group: '编组 22', type: 'textarea', placeholder: 'STS/HEAD PBN/A1B2B3B4B5D1L1 NAV/ABAS DOF/121119 REG/B6517 RMK/TCAS', max: 300, pattern: /^[A-Z0-9 .+\/-]+$/, error: '编组 18 中包含不支持的字符。', help: '按规定填写修改后的完整编组内容，而不是只填写变化的数据项。' }
+      };
+
+      const messageSchemas = {
+        FPL: {
+          name: '领航计划报', short: '计划建立', caption: '建立完整飞行计划，按 ICAO 固定格式自动编排。',
+          sections: [
+            { title: '航班识别与运行性质', group: '编组 7 / 8', fields: ['callsign', 'ssrMode', 'ssrCode', 'flightRule', 'flightType'] },
+            { title: '航空器数据', group: '编组 9', fields: ['aircraftCount', 'aircraftType', 'wake'] },
+            { title: '机载设备与能力', group: '编组 10', kind: 'capabilities', fields: ['equipmentManual', 'surveillanceManual'] },
+            { title: '起飞、速度与高度', group: '编组 13 / 15', fields: ['departureAirport', 'departureTime', 'speedUnit', 'speedValue', 'levelInputUnit', 'levelValue', 'levelUnit'] },
+            { title: '计划航路', group: '编组 15', fields: ['route'] },
+            { title: '目的地与备降场', group: '编组 16', fields: ['destinationAirport', 'eet', 'alternate1', 'alternate2'] },
+            { title: '其他情报', group: '编组 18', fields: ['sts', 'pbn', 'nav', 'dof', 'reg', 'boundaryEet', 'sel', 'per', 'rif', 'rmk', 'rawOther'] }
+          ],
+          generator: generateFPL
+        },
+        CHG: {
+          name: '修订领航计划报', short: '计划修订', caption: '引用原计划并通过编组 22 标明需要修改的数据。',
+          sections: [
+            { title: '原计划定位信息', group: '编组 7 / 13 / 16 / 18', fields: ['callsign', 'ssrMode', 'ssrCode', 'departureAirport', 'referenceTime', 'destinationAirport', 'dof'] },
+            { title: '选择修订编组', group: '编组 22', kind: 'mods' },
+            { title: '编组 8 · 飞行规则及种类', group: '8/', mod: '8', fields: [{ id: 'flightRule', key: 'chgFlightRule' }, { id: 'flightType', key: 'chgFlightType' }] },
+            { title: '编组 9 · 航空器数据', group: '9/', mod: '9', fields: [{ id: 'aircraftCount', key: 'chgAircraftCount' }, { id: 'aircraftType', key: 'chgAircraftType' }, { id: 'wake', key: 'chgWake' }] },
+            { title: '编组 10 · 机载能力', group: '10/', mod: '10', kind: 'capabilities', fields: ['chgEquipmentManual', 'chgSurveillanceManual'] },
+            { title: '编组 13 · 起飞机场和时间', group: '13/', mod: '13', fields: [{ id: 'departureAirport', key: 'chgDepartureAirport' }, { id: 'departureTime', key: 'chgDepartureTime' }] },
+            { title: '编组 15 · 速度、高度与航路', group: '15/', mod: '15', fields: [{ id: 'speedUnit', key: 'chgSpeedUnit' }, { id: 'speedValue', key: 'chgSpeedValue' }, { id: 'levelInputUnit', key: 'chgLevelInputUnit' }, { id: 'levelValue', key: 'chgLevelValue' }, { id: 'levelUnit', key: 'chgLevelUnit' }, { id: 'route', key: 'chgRoute' }] },
+            { title: '编组 16 · 目的地数据', group: '16/', mod: '16', fields: [{ id: 'destinationAirport', key: 'chgDestinationAirport' }, { id: 'eet', key: 'chgEet' }, { id: 'alternate1', key: 'chgAlternate1' }, { id: 'alternate2', key: 'chgAlternate2' }] },
+            { title: '编组 18 · 其他情报', group: '18/', mod: '18', fields: ['chgGroup18'] }
+          ],
+          generator: generateCHG
+        },
+        CNL: {
+          name: '取消领航计划报', short: '取消计划', caption: '引用原计划的航班、航线和执行日期信息。',
+          sections: [
+            { title: '计划定位信息', group: '编组 7 / 13 / 16', fields: ['callsign', 'ssrMode', 'ssrCode', 'departureAirport', 'referenceTime', 'destinationAirport'] },
+            { title: '其他情报', group: '编组 18', fields: ['dof', 'rmk'] }
+          ],
+          generator: generateCNL
+        },
+        DLA: {
+          name: '延误报', short: '航班延误', caption: '通报航班新的预计撤轮挡时间。',
+          sections: [
+            { title: '航班与延误信息', group: '编组 7 / 13 / 16', fields: ['callsign', 'ssrMode', 'ssrCode', 'departureAirport', 'newEobt', 'destinationAirport'] },
+            { title: '执行日期与备注', group: '编组 18', fields: ['dof', 'rmk'] }
+          ],
+          generator: generateDLA
+        },
+        DEP: {
+          name: '起飞报', short: '实际起飞', caption: '通报航空器的实际起飞时间。',
+          sections: [
+            { title: '航班识别与起飞信息', group: '编组 7 / 13 / 16', fields: ['callsign', 'ssrMode', 'ssrCode', 'departureAirport', 'actualDepartureTime', 'destinationAirport'] },
+            { title: '执行日期与备注', group: '编组 18', fields: ['dof', 'rmk'] }
+          ],
+          generator: generateDEP
+        },
+        ARR: {
+          name: '落地报', short: '实际落地', caption: '通报正常落地、备降或返航的机场和时间。',
+          sections: [
+            { title: '航班与起飞机场', group: '编组 7 / 13', fields: ['callsign', 'ssrMode', 'ssrCode', 'departureAirport', { id: 'referenceTime', required: false, label: '原计划 EOBT（可选）' }] },
+            { title: '落地信息', group: '编组 16 / 17', fields: ['diverted', { id: 'plannedDestination', requiredWhen: 'diverted' }, 'arrivalAirport', 'arrivalTime'] }
+          ],
+          generator: generateARR
+        }
+      };
+
+      const modificationGroups = [
+        ['8', '飞行规则'], ['9', '航空器数据'], ['10', '机载能力'], ['13', '起飞数据'],
+        ['15', '航路数据'], ['16', '目的地数据'], ['18', '其他情报']
+      ];
+
+      const examples = {
+        FPL: {
+          callsign: 'CCA1532', flightRule: 'I', flightType: 'S', aircraftCount: '1', aircraftType: 'A332', wake: 'H',
+          equipmentCodes: ['S', 'D', 'E3', 'F', 'G', 'H', 'I', 'J4', 'J5', 'M1', 'R', 'W', 'Y'],
+          surveillanceCodes: ['C', 'B1', 'D1'], departureAirport: 'ZSSS', departureTime: '2035',
+          speedUnit: 'K', speedValue: '0859', levelInputUnit: 'M', levelUnit: 'S', levelValue: '10400', route: 'PIKAS G330 PIMOL A593 BTO W82 DOGAR',
+          destinationAirport: 'ZBAA', eet: '0153', alternate1: 'ZBYN', sts: 'HEAD', pbn: 'A1B2B3B4B5D1L1',
+          nav: 'ABAS', dof: '121119', reg: 'B6513', boundaryEet: 'ZBPE0112', sel: 'KMAL', per: 'C', rif: 'FRT N640 ZBYN', rmk: 'TCAS'
+        },
+        CHG: {
+          callsign: 'CCA1532', departureAirport: 'ZSSS', referenceTime: '2235', destinationAirport: 'ZBAA', dof: '',
+          mods: ['8'], chgFlightRule: 'I', chgFlightType: 'N'
+        },
+        CNL: { callsign: 'CES5301', departureAirport: 'ZSPD', referenceTime: '1900', destinationAirport: 'ZGGG', dof: '121120' },
+        DLA: { callsign: 'CES5301', departureAirport: 'ZSPD', newEobt: '2200', destinationAirport: 'ZGGG', dof: '121120' },
+        DEP: { callsign: 'CES501', ssrMode: 'A', ssrCode: '0254', departureAirport: 'ZSPD', actualDepartureTime: '2347', destinationAirport: 'VHHH', dof: '121120' },
+        ARR: { callsign: 'CES501', departureAirport: 'ZSPD', referenceTime: '', diverted: false, arrivalAirport: 'VHHH', arrivalTime: '0240' }
+      };
+
+      function emptyState(type) {
+        const base = {
+          mods: [], aircraftCount: '1', chgAircraftCount: '1', levelInputUnit: 'M', levelUnit: 'S', chgLevelInputUnit: 'M', chgLevelUnit: 'S',
+          equipmentManual: '', surveillanceManual: '', chgEquipmentManual: '', chgSurveillanceManual: '',
+          equipmentCodes: ['S'], surveillanceCodes: ['N'], chgEquipmentCodes: ['S'], chgSurveillanceCodes: ['N']
+        };
+        if (type === 'FPL') base.departureTime = '0000';
+        if (type === 'CHG') base.referenceTime = '0000';
+        if (type === 'CNL') base.referenceTime = '0000';
+        if (type === 'DLA') base.newEobt = '0000';
+        if (type === 'DEP') base.actualDepartureTime = '0000';
+        if (type === 'ARR') { base.referenceTime = ''; base.arrivalTime = '0000'; }
+        return base;
+      }
+      const stateByType = Object.fromEntries(Object.keys(messageSchemas).map(type => [type, emptyState(type)]));
+      let currentType = 'FPL';
+
+      const dom = {
+        typeSwitcher: document.getElementById('typeSwitcher'),
+        form: document.getElementById('telegramForm'),
+        formRoot: document.getElementById('formRoot'),
+        formTitle: document.getElementById('formTitle'),
+        formCaption: document.getElementById('formCaption'),
+        formProgress: document.getElementById('formProgress'),
+        preview: document.getElementById('messagePreview'),
+        previewLabel: document.getElementById('previewLabel'),
+        validationStatus: document.getElementById('validationStatus'),
+        charCount: document.getElementById('charCount'),
+        copyBtn: document.getElementById('copyBtn'),
+        exampleBtn: document.getElementById('exampleBtn'),
+        resetBtn: document.getElementById('resetBtn'),
+        utcClock: document.getElementById('utcClock'),
+        decodeInput: document.getElementById('decodeInput'),
+        decodeStatus: document.getElementById('decodeStatus'),
+        decodeBtn: document.getElementById('decodeBtn'),
+        pasteBtn: document.getElementById('pasteBtn'),
+        translationRoot: document.getElementById('translationRoot'),
+        exampleRoot: document.getElementById('exampleRoot')
+      };
+
+      function upper(value) {
+        return String(value ?? '').toUpperCase().replace(/[^\x20-\x7E]/g, '').replace(/\s+/g, ' ').trimStart();
+      }
+
+      function clean(value) { return upper(value).trim(); }
+      function value(key) { return clean(stateByType[currentType][key]); }
+      function shown(valueText, name) { return valueText || `{${name}}`; }
+
+      function getFieldReference(reference) {
+        if (typeof reference === 'string') return { id: reference, key: reference };
+        return { ...reference, key: reference.key || reference.id };
+      }
+
+      function getFieldDefinition(reference) {
+        const ref = getFieldReference(reference);
+        return { ...fieldCatalog[ref.id], ...ref };
+      }
+
+      function heightKeySet(prefix = '') {
+        return {
+          inputUnit: prefixedKey(prefix, 'levelInputUnit'),
+          format: prefixedKey(prefix, 'levelUnit'),
+          value: prefixedKey(prefix, 'levelValue')
+        };
+      }
+
+      function heightConversion(rawValue, inputUnit, format) {
+        const numeric = Number(rawValue);
+        if (!Number.isFinite(numeric) || numeric < 0) return { error: '请输入不小于 0 的实际高度。' };
+        if (format === 'VFR') return { code: 'VFR', meters: inputUnit === 'FT' ? numeric * 0.3048 : numeric, feet: inputUnit === 'FT' ? numeric : numeric * 3.28084 };
+        const meters = inputUnit === 'FT' ? numeric * 0.3048 : numeric;
+        const feet = inputUnit === 'FT' ? numeric : numeric * 3.28084;
+        const divisor = ['M', 'S'].includes(format) ? 10 : 100;
+        const maxDigits = ['M', 'S'].includes(format) ? 4 : 3;
+        const encoded = Math.round((['M', 'S'].includes(format) ? meters : feet) / divisor);
+        if (encoded < 0 || encoded > (10 ** maxDigits) - 1) {
+          return { error: `${format} 格式最多 ${maxDigits} 位编码，当前高度超出可表达范围。`, meters, feet };
+        }
+        return { code: String(encoded).padStart(maxDigits, '0'), meters, feet };
+      }
+
+      function heightConversionLabel(key, rawValue, inputUnit, format) {
+        if (!rawValue) return '选择格式后，系统会把实际高度换算为报文编码';
+        const conversion = heightConversion(rawValue, inputUnit, format);
+        if (conversion.error) return conversion.error;
+        if (format === 'VFR') return 'VFR 不携带数值高度编码';
+        const displayMeters = Math.round(conversion.meters).toLocaleString('en-US');
+        const displayFeet = Math.round(conversion.feet).toLocaleString('en-US');
+        return `输出：${format}${conversion.code} · 约 ${displayMeters} m / ${displayFeet} ft`;
+      }
+
+      function renderTabs() {
+        dom.typeSwitcher.innerHTML = Object.entries(messageSchemas).map(([type, schema]) => `
+          <button class="type-tab ${type === currentType ? 'active' : ''}" type="button" role="tab"
+            data-type="${type}" aria-selected="${type === currentType}">
+            <strong>${type}</strong>${schema.short}
+          </button>`).join('');
+      }
+
+      function exampleMessage(type) {
+        const previousType = currentType;
+        const previousState = stateByType[type];
+        currentType = type;
+        stateByType[type] = cloneState(type, examples[type]);
+        const message = messageSchemas[type].generator();
+        stateByType[type] = previousState;
+        currentType = previousType;
+        return message;
+      }
+
+      function renderExamplePanel() {
+        const schema = messageSchemas[currentType];
+        const sample = exampleMessage(currentType);
+        dom.exampleRoot.innerHTML = `<section class="example-panel" aria-labelledby="exampleTitle">
+          <div class="example-heading">
+            <h3 class="example-title" id="exampleTitle"><i data-lucide="file-code-2"></i><span>本报文实例</span></h3>
+            <span class="example-meta">${currentType} / ${schema.name}</span>
+          </div>
+          <pre class="example-message">${escapeHtml(sample)}</pre>
+          <div class="example-footer"><span>示例字段可一键载入并继续修改</span><button class="btn btn-sm btn-outline-success btn-icon" type="button" data-load-example><i data-lucide="download"></i><span>载入此实例</span></button></div>
+        </section>`;
+      }
+
+      const translationLabels = {
+        flightRule: { I: '仪表飞行', V: '目视飞行', Y: '先仪表后目视', Z: '先目视后仪表' },
+        flightType: { S: '定期航班', N: '非定期运输', G: '通用航空', M: '军用飞行', X: '其他飞行' },
+        wake: { H: '重型', M: '中型', L: '轻型' },
+        speedUnit: { K: '千米/小时', N: '海里/小时', M: '马赫数' },
+        levelUnit: { S: '10 米高度层', M: '10 米海拔高度', F: '100 英尺高度层', A: '100 英尺海拔高度', VFR: '非管制目视飞行' }
+      };
+
+      function textValue(raw, fallback = '待填写') {
+        const text = String(raw ?? '').trim();
+        return text || fallback;
+      }
+
+      function utcText(raw, fallback = '待定 UTC') {
+        const text = String(raw ?? '').trim();
+        return /^\d{4}$/.test(text) ? `${text.slice(0, 2)}:${text.slice(2)} UTC` : fallback;
+      }
+
+      function durationText(raw, fallback = '待填写') {
+        const text = String(raw ?? '').trim();
+        return /^\d{4}$/.test(text) ? `${text.slice(0, 2)} 小时 ${text.slice(2)} 分钟` : fallback;
+      }
+
+      function codeWithLabel(map, code, fallback = '待填写') {
+        const text = String(code ?? '').trim();
+        return text ? `${text}（${map[text] || '代码含义按规定解释'}）` : fallback;
+      }
+
+      function translationGroup7(state) {
+        const callsign = textValue(state.callsign, '待填写航空器识别标志');
+        const ssr = state.ssrMode && clean(state.ssrCode)
+          ? `，SSR 为 ${clean(state.ssrMode)} 模式、编码 ${clean(state.ssrCode)}`
+          : '';
+        return `${callsign}${ssr}`;
+      }
+
+      function translationAircraft(state, prefix = '') {
+        const type = textValue(state[prefixedKey(prefix, 'aircraftType')], '待填写机型');
+        const wake = clean(state[prefixedKey(prefix, 'wake')]);
+        return `${type}${wake ? `（${wake} 类尾流：${translationLabels.wake[wake] || '等级待解释'}）` : ''}`;
+      }
+
+      function translationCapabilities(state, prefix = '') {
+        const equipmentKey = prefix ? 'chgEquipmentCodes' : 'equipmentCodes';
+        const surveillanceKey = prefix ? 'chgSurveillanceCodes' : 'surveillanceCodes';
+        const equipmentManualKey = prefix ? 'chgEquipmentManual' : 'equipmentManual';
+        const surveillanceManualKey = prefix ? 'chgSurveillanceManual' : 'surveillanceManual';
+        const equipment = `${equipmentOrder.filter(code => (state[equipmentKey] || []).includes(code)).join('')}${clean(state[equipmentManualKey])}`;
+        const surveillance = `${surveillanceOrder.filter(code => (state[surveillanceKey] || []).includes(code)).join('')}${clean(state[surveillanceManualKey])}`;
+        return `通信/导航能力代码为 ${textValue(equipment, '未填写')}，监视能力代码为 ${textValue(surveillance, '未填写')}`;
+      }
+
+      function translationCruise(state, prefix = '') {
+        const speedUnit = clean(state[prefixedKey(prefix, 'speedUnit')]);
+        const speedValue = clean(state[prefixedKey(prefix, 'speedValue')]);
+        const speed = speedValue ? `${speedUnit || ''}${speedValue}（${translationLabels.speedUnit[speedUnit] || '巡航速度'}）` : '待填写巡航速度';
+        const levelUnit = clean(state[prefixedKey(prefix, 'levelUnit')]) || 'S';
+        const inputUnit = clean(state[prefixedKey(prefix, 'levelInputUnit')]) || 'M';
+        const rawLevel = clean(state[prefixedKey(prefix, 'levelValue')]);
+        if (levelUnit === 'VFR') return `${speed}，高度采用 VFR（非管制目视飞行）`;
+        if (!rawLevel) return `${speed}，巡航高度待填写`;
+        const conversion = heightConversion(rawLevel, inputUnit, levelUnit);
+        if (conversion.error) return `${speed}，巡航高度格式待检查`;
+        const unitName = inputUnit === 'FT' ? '英尺' : '米';
+        return `${speed}，实际巡航高度 ${rawLevel} ${unitName}`;
+      }
+
+      function translationDestination(state, prefix = '') {
+        const destination = textValue(state[prefixedKey(prefix, 'destinationAirport')], '待填写目的地');
+        const eet = durationText(state[prefixedKey(prefix, 'eet')], '待填写预计总飞行时间');
+        const alternates = [state[prefixedKey(prefix, 'alternate1')], state[prefixedKey(prefix, 'alternate2')]]
+          .map(item => clean(item)).filter(Boolean);
+        return `${destination}，预计总飞行时间 ${eet}${alternates.length ? `，备降机场为 ${alternates.join('、')}` : '，未填写备降机场'}`;
+      }
+
+      function translationOther(state, includeAll = true) {
+        const entries = [];
+        if (includeAll && clean(state.sts)) entries.push(`特殊处理 ${clean(state.sts)}`);
+        if (includeAll && clean(state.pbn)) entries.push(`PBN ${clean(state.pbn)}`);
+        if (includeAll && clean(state.nav)) entries.push(`导航补充 ${clean(state.nav)}`);
+        if (clean(state.dof)) entries.push(`执行日期 ${clean(state.dof)}`);
+        if (includeAll && clean(state.reg)) entries.push(`注册标志 ${clean(state.reg)}`);
+        if (includeAll && clean(state.boundaryEet)) entries.push(`边界累计时间 ${clean(state.boundaryEet)}`);
+        if (includeAll && clean(state.sel)) entries.push(`选择呼叫编码 ${clean(state.sel)}`);
+        if (includeAll && clean(state.per)) entries.push(`性能等级 ${clean(state.per)}`);
+        if (includeAll && clean(state.rif)) entries.push(`修改后航路 ${clean(state.rif)}`);
+        if (clean(state.rmk)) entries.push(`备注 ${clean(state.rmk)}`);
+        if (includeAll && clean(state.rawOther)) entries.push(`其他数据 ${clean(state.rawOther)}`);
+        return entries.length ? entries.join('；') : '未填写其他情报';
+      }
+
+      function translationChangeDetails(state, number) {
+        switch (number) {
+          case '8': return `飞行规则为 ${codeWithLabel(translationLabels.flightRule, state.chgFlightRule)}、飞行种类为 ${codeWithLabel(translationLabels.flightType, state.chgFlightType)}`;
+          case '9': return `航空器数据改为 ${translationAircraft(state, 'chg')}`;
+          case '10': return `机载能力改为${translationCapabilities(state, 'chg')}`;
+          case '13': return `起飞机场和时间改为 ${textValue(state.chgDepartureAirport, '待填写机场')}、${utcText(state.chgDepartureTime)}`;
+          case '15': return `速度、高度和航路改为 ${translationCruise(state, 'chg')}，航路为 ${textValue(state.chgRoute, '待填写航路')}`;
+          case '16': return `目的地数据改为 ${translationDestination(state, 'chg')}`;
+          case '18': return `其他情报完整内容改为 ${textValue(state.chgGroup18, '待填写编组 18')}`;
+          default: return '';
+        }
+      }
+
+      function translationForType(type) {
+        const state = stateByType[type];
+        if (type === 'FPL') {
+          const rule = codeWithLabel(translationLabels.flightRule, state.flightRule);
+          const flightType = codeWithLabel(translationLabels.flightType, state.flightType);
+          return `本报为领航计划报：航空器识别标志为 ${translationGroup7(state)}，执行 ${rule}、${flightType}；航空器为 ${translationAircraft(state)}；${translationCapabilities(state)}；计划于 ${utcText(state.departureTime)} 从 ${textValue(state.departureAirport, '待填写起飞机场')} 起飞，${translationCruise(state)}，经由 ${textValue(state.route, '待填写航路')} 飞往 ${translationDestination(state)}；其他情报为：${translationOther(state)}。`;
+        }
+        if (type === 'CHG') {
+          const mods = (state.mods || []).map(number => `${number}（${modificationGroups.find(([code]) => code === number)?.[1] || '修订'}）`).join('、');
+          const details = (state.mods || []).map(number => translationChangeDetails(state, number)).filter(Boolean).join('；');
+          return `本报为修订领航计划报：原计划航空器识别标志为 ${translationGroup7(state)}，原计划从 ${textValue(state.departureAirport, '待填写起飞机场')} 于 ${utcText(state.referenceTime)} 起飞，目的地为 ${textValue(state.destinationAirport, '待填写目的地')}；本次修改编组为 ${textValue(mods, '尚未选择')}。${details || '请在编组 22 中选择需要修改的数据'}${clean(state.dof) ? `；执行日期为 ${clean(state.dof)}` : ''}。`;
+        }
+        if (type === 'CNL') {
+          return `本报为取消领航计划报：取消航空器 ${translationGroup7(state)} 原定从 ${textValue(state.departureAirport, '待填写起飞机场')} 于 ${utcText(state.referenceTime)} 起飞、飞往 ${textValue(state.destinationAirport, '待填写目的地')} 的飞行计划；${translationOther(state, false)}。`;
+        }
+        if (type === 'DLA') {
+          return `本报为延误报：航空器 ${translationGroup7(state)} 原计划从 ${textValue(state.departureAirport, '待填写起飞机场')} 起飞前往 ${textValue(state.destinationAirport, '待填写目的地')}，现将新的预计撤轮挡时间调整为 ${utcText(state.newEobt)}；${translationOther(state, false)}。`;
+        }
+        if (type === 'DEP') {
+          return `本报为起飞报：航空器 ${translationGroup7(state)} 已从 ${textValue(state.departureAirport, '待填写起飞机场')} 于 ${utcText(state.actualDepartureTime)} 实际起飞，计划目的地为 ${textValue(state.destinationAirport, '待填写目的地')}；${translationOther(state, false)}。`;
+        }
+        const arrival = `${textValue(state.arrivalAirport, '待填写落地机场')} ${utcText(state.arrivalTime)}`;
+        if (state.diverted) {
+          return `本报为落地报：航空器 ${translationGroup7(state)} 从 ${textValue(state.departureAirport, '待填写起飞机场')} 起飞，原计划目的地为 ${textValue(state.plannedDestination, '待填写原计划目的地')}，现已在 ${arrival} 备降或返航落地。`;
+        }
+        return `本报为落地报：航空器 ${translationGroup7(state)} 从 ${textValue(state.departureAirport, '待填写起飞机场')}${clean(state.referenceTime) ? `（原计划 EOBT ${utcText(state.referenceTime)}）` : ''} 起飞，已于 ${arrival} 正常落地。`;
+      }
+
+      function renderTranslation() {
+        const schema = messageSchemas[currentType];
+        dom.translationRoot.innerHTML = `<section class="translation-panel" aria-labelledby="translationTitle">
+          <div class="translation-heading">
+            <h3 class="translation-title" id="translationTitle"><i data-lucide="languages"></i><span>中文释义</span></h3>
+            <span class="translation-meta">${currentType} / ${schema.name}</span>
+          </div>
+          <p class="translation-text">${escapeHtml(translationForType(currentType))}</p>
+        </section>`;
+      }
+
+      function renderTimeWheel(field, current, isRequired, label, help, invalid, col) {
+        const key = field.key;
+        const hour = /^\d{4}$/.test(String(current)) ? String(current).slice(0, 2) : '00';
+        const minute = /^\d{4}$/.test(String(current)) ? String(current).slice(2, 4) : '00';
+        const renderOptions = (count, selected) => Array.from({ length: count }, (_, index) => {
+          const text = String(index).padStart(2, '0');
+          return `<li><button class="time-option ${text === selected && current ? 'active' : ''}" type="button" data-time-value="${text}" role="option" aria-selected="${text === selected && current}">${text}</button></li>`;
+        }).join('');
+        const clearButton = isRequired ? '' : `<button class="btn btn-sm btn-link text-secondary p-0" type="button" data-clear-time="${key}" title="清除时间" aria-label="清除时间"><i data-lucide="x-circle"></i></button>`;
+
+        return `<div class="col-12 col-md-${col}">
+          <label class="form-label" id="${key}-label">${label}${isRequired ? '<span class="required-mark" aria-hidden="true"> *</span>' : ''}</label>
+          <input type="hidden" id="${key}" data-key="${key}" value="${escapeHtml(current)}">
+          <div class="time-wheel-shell" data-time-wheel="${key}" aria-labelledby="${key}-label">
+            <div class="time-wheel-focus"></div>
+            <div class="time-wheel-column" data-time-unit="hour" role="listbox" aria-label="小时">
+              <ol class="time-wheel-list">${renderOptions(24, hour)}</ol>
+            </div>
+            <div class="time-separator" aria-hidden="true">:</div>
+            <div class="time-wheel-column" data-time-unit="minute" role="listbox" aria-label="分钟">
+              <ol class="time-wheel-list">${renderOptions(60, minute)}</ol>
+            </div>
+          </div>
+          <div class="time-wheel-caption"><span>鼠标滚动或按住拖动</span><span class="d-inline-flex align-items-center gap-2">${clearButton}<strong id="${key}-selected">${current ? `${hour}:${minute} UTC` : '--:-- UTC'}</strong></span></div>
+          ${help}${invalid}
+        </div>`;
+      }
+
+      function renderCapabilityRows(capabilities, stateKey) {
+        const selected = new Set(stateByType[currentType][stateKey] || []);
+        return capabilities.map(([code, description]) => {
+          const included = selected.has(code);
+          return `<tr data-cap-row="${stateKey}:${code}">
+            <td class="code-cell">${code}</td>
+            <td>${description}</td>
+            <td class="choice-cell">
+              <div class="yes-no" aria-label="${code} 是否包含">
+                <button type="button" class="${included ? 'active-yes' : ''}" data-capability-key="${stateKey}" data-capability-code="${code}" data-capability-value="yes" aria-pressed="${included}">是</button>
+                <button type="button" class="${included ? '' : 'active-no'}" data-capability-key="${stateKey}" data-capability-code="${code}" data-capability-value="no" aria-pressed="${!included}">否</button>
+              </div>
+            </td>
+          </tr>`;
+        }).join('');
+      }
+
+      function capabilityText(stateKey, order) {
+        const selected = new Set(stateByType[currentType][stateKey] || []);
+        const manualKey = stateKey === 'chgEquipmentCodes'
+          ? 'chgEquipmentManual'
+          : stateKey === 'chgSurveillanceCodes' ? 'chgSurveillanceManual'
+            : stateKey === 'equipmentCodes' ? 'equipmentManual' : 'surveillanceManual';
+        return `${order.filter(code => selected.has(code)).join('')}${clean(stateByType[currentType][manualKey])}`;
+      }
+
+      function renderCapabilities(section) {
+        const prefix = section.mod ? 'chg' : '';
+        const equipmentKey = prefix ? 'chgEquipmentCodes' : 'equipmentCodes';
+        const surveillanceKey = prefix ? 'chgSurveillanceCodes' : 'surveillanceCodes';
+        const equipmentManualKey = prefix ? 'chgEquipmentManual' : 'equipmentManual';
+        const surveillanceManualKey = prefix ? 'chgSurveillanceManual' : 'surveillanceManual';
+        const equipmentManualId = prefix ? 'chgEquipmentManual' : 'equipmentManual';
+        const surveillanceManualId = prefix ? 'chgSurveillanceManual' : 'surveillanceManual';
+        const conditionalClass = section.mod ? ' conditional-section' : '';
+        return `<section class="form-section${conditionalClass}" data-capability-section="${prefix || 'fpl'}">
+          <div class="section-heading"><h3 class="section-title">${section.title}</h3><span class="group-tag">${section.group}</span></div>
+          <div class="capability-block">
+            <div class="capability-title"><h4>通信、导航及进近设备与能力</h4><span id="${equipmentKey}-summary">${capabilityText(equipmentKey, equipmentOrder) || '未选择'}</span></div>
+            <div class="capability-table-wrap">
+              <table class="capability-table">
+                <thead><tr><th>代码</th><th>PDF 规定的设备或能力</th><th>选择</th></tr></thead>
+                <tbody>${renderCapabilityRows(equipmentCapabilities, equipmentKey)}</tbody>
+              </table>
+            </div>
+            <div class="capability-error d-none" id="${equipmentKey}-error">请至少选择一项通信/导航能力。</div>
+            <div class="capability-error d-none" id="${equipmentKey}-ns-error">编组 10 规则：通信/导航代码中 N 或 S 至少选择一项。</div>
+            <div class="capability-error d-none" id="${equipmentKey}-pbn-error">编组 10 已选择 R，编组 18 必须填写 PBN/。</div>
+            <div class="capability-error d-none" id="${equipmentKey}-nonrvsm-error">编组 10 已选择 W，编组 18 不得填写 STS/NONRVSM。</div>
+          </div>
+          <div class="capability-block">
+            <div class="capability-title"><h4>监视设备与能力</h4><span id="${surveillanceKey}-summary">${capabilityText(surveillanceKey, surveillanceOrder) || '未选择'}</span></div>
+            <div class="capability-table-wrap">
+              <table class="capability-table">
+                <thead><tr><th>代码</th><th>PDF 规定的监视设备或能力</th><th>选择</th></tr></thead>
+                <tbody>${renderCapabilityRows(surveillanceCapabilities, surveillanceKey)}</tbody>
+              </table>
+            </div>
+            <div class="capability-error d-none" id="${surveillanceKey}-error">请至少选择一项监视能力。</div>
+            <div class="capability-error d-none" id="${surveillanceKey}-primary-error">编组 10 规则：监视设备至少选择一个基本模式（N、A、C 或 S 模式）。</div>
+          </div>
+          <div class="row g-3 mt-1">
+            ${renderField({ id: equipmentManualId, key: equipmentManualKey, col: 6 })}
+            ${renderField({ id: surveillanceManualId, key: surveillanceManualKey, col: 6 })}
+          </div>
+        </section>`;
+      }
+
+      function renderField(reference) {
+        const field = getFieldDefinition(reference);
+        const key = field.key;
+        const current = stateByType[currentType][key] ?? '';
+        const col = field.col || (field.type === 'textarea' || field.type === 'switch' ? 12 : 6);
+        const isRequired = field.required || (field.requiredWhen && Boolean(stateByType[currentType][field.requiredWhen]));
+        const label = field.label || fieldCatalog[field.id].label;
+        const groupBadge = field.group ? `<span class="field-group-tag">${field.group}</span>` : '';
+        const requiredMark = isRequired ? '<span class="required-mark" aria-hidden="true"> *</span>' : '';
+        const help = field.help ? `<div class="form-text">${field.help}</div>` : '';
+        const invalid = '<div class="invalid-feedback"></div>';
+
+        if (field.type === 'switch') {
+          return `<div class="col-12"><div class="form-check form-switch py-2">
+            <input class="form-check-input" type="checkbox" role="switch" id="${key}" data-key="${key}" ${current ? 'checked' : ''}>
+            <label class="form-check-label fw-semibold small" for="${key}">${label}${groupBadge}</label>${help}
+          </div></div>`;
+        }
+
+        if (field.type === 'timeWheel') return renderTimeWheel(field, current, isRequired, `${label}${groupBadge}`, help, invalid, col);
+
+        if (field.id === 'levelValue') {
+          const prefix = key.startsWith('chg') ? 'chg' : '';
+          const keys = heightKeySet(prefix);
+          const inputUnit = stateByType[currentType][keys.inputUnit] || 'M';
+          const format = stateByType[currentType][keys.format] || 'S';
+          return `<div class="col-12 col-md-${col}">
+            <label class="form-label" for="${key}">${label}${groupBadge}${requiredMark}</label>
+            <div class="input-group">
+              <input class="form-control" id="${key}" data-key="${key}" data-height-input="${prefix}" type="number" min="0" step="1"
+                value="${escapeHtml(current)}" placeholder="${field.placeholder || ''}" ${field.max ? `maxlength="${field.max}"` : ''} ${isRequired ? 'required' : ''} autocomplete="off">
+              <span class="input-group-text" id="${key}-unit-label">${inputUnit === 'FT' ? 'ft' : 'm'}</span>
+            </div>
+            <div class="form-text" id="${key}-conversion">${heightConversionLabel(key, current, inputUnit, format)}</div>
+            ${help}${invalid}
+          </div>`;
+        }
+
+        if (field.readonly) {
+          return `<div class="col-12 col-md-${col}">
+            <label class="form-label" for="${key}">${label}${groupBadge}${requiredMark}</label>
+            <div class="readonly-value" id="${key}-display"><span>1 架</span><small>固定值</small></div>
+            <input type="hidden" id="${key}" data-key="${key}" value="1">${help}${invalid}
+          </div>`;
+        }
+
+        let control = '';
+        if (field.type === 'select') {
+          const hasEmptyOption = field.options.some(([optionValue]) => optionValue === '');
+          control = `<select class="form-select" id="${key}" data-key="${key}" ${isRequired ? 'required' : ''}>
+            ${isRequired && !hasEmptyOption ? `<option value="" ${!current ? 'selected' : ''}>请选择</option>` : ''}
+            ${field.options.map(([optionValue, optionLabel]) => `<option value="${optionValue}" ${String(current) === optionValue ? 'selected' : ''}>${optionLabel}</option>`).join('')}
+          </select>`;
+        } else if (field.type === 'textarea') {
+          control = `<textarea class="form-control" id="${key}" data-key="${key}" placeholder="${field.placeholder || ''}" maxlength="${field.max || 500}" ${isRequired ? 'required' : ''}>${current}</textarea>`;
+        } else {
+          control = `<input class="form-control" id="${key}" data-key="${key}" type="${field.type || 'text'}"
+            value="${escapeHtml(current)}" placeholder="${field.placeholder || ''}" ${field.list ? `list="${field.list}"` : ''}
+            ${field.inputmode ? `inputmode="${field.inputmode}"` : ''} ${field.max ? `maxlength="${field.max}"` : ''}
+            ${field.id === 'speedValue' ? 'data-speed-input' : ''}
+            ${field.min !== undefined ? `min="${field.min}"` : ''} ${field.maxNumber !== undefined ? `max="${field.maxNumber}"` : ''}
+            ${isRequired ? 'required' : ''} autocomplete="off">`;
+        }
+
+        return `<div class="col-12 col-md-${col}">
+          <label class="form-label" for="${key}">${label}${groupBadge}${requiredMark}</label>
+          ${control}${help}${invalid}
+        </div>`;
+      }
+
+      function renderModPicker() {
+        const selected = stateByType.CHG.mods || [];
+        return `<div class="form-section">
+          <div class="section-heading"><h3 class="section-title">选择修订编组</h3><span class="group-tag">编组 22</span></div>
+          <div class="mod-grid">
+            ${modificationGroups.map(([number, label]) => `<div class="mod-option">
+              <input type="checkbox" id="mod-${number}" data-mod="${number}" ${selected.includes(number) ? 'checked' : ''}>
+              <label for="mod-${number}"><span class="mod-number">${number}</span><span>${label}</span></label>
+            </div>`).join('')}
+          </div>
+          <div class="text-danger small mt-2 d-none" id="modsError">请至少选择一个需要修订的编组。</div>
+        </div>`;
+      }
+
+      function renderForm() {
+        const schema = messageSchemas[currentType];
+        dom.formTitle.textContent = schema.name;
+        dom.formCaption.textContent = schema.caption;
+        dom.previewLabel.textContent = `${currentType} MESSAGE / LIVE PREVIEW`;
+        renderTabs();
+        renderTranslation();
+        renderExamplePanel();
+
+        dom.formRoot.innerHTML = schema.sections.map(section => {
+          if (section.kind === 'mods') return renderModPicker();
+          if (section.mod && !(stateByType.CHG.mods || []).includes(section.mod)) return '';
+          if (section.kind === 'capabilities') return renderCapabilities(section);
+          const conditionalClass = section.mod ? ' conditional-section' : '';
+          return `<section class="form-section${conditionalClass}">
+            <div class="section-heading"><h3 class="section-title">${section.title}</h3>${section.group ? `<span class="group-tag">${section.group}</span>` : ''}</div>
+            <div class="row g-3">${section.fields.map(renderField).join('')}</div>
+          </section>`;
+        }).join('');
+
+        bindFormEvents();
+        initializeTimeWheels();
+        refresh();
+        refreshIcons();
+      }
+
+      function bindFormEvents() {
+        dom.formRoot.querySelectorAll('[data-key]').forEach(control => {
+          control.addEventListener('input', handleInput);
+          control.addEventListener('change', handleInput);
+          control.addEventListener('blur', () => validateControl(control, true));
+        });
+
+        dom.formRoot.querySelectorAll('[data-mod]').forEach(control => {
+          control.addEventListener('change', () => {
+            const mods = new Set(stateByType.CHG.mods || []);
+            control.checked ? mods.add(control.dataset.mod) : mods.delete(control.dataset.mod);
+            stateByType.CHG.mods = modificationGroups.map(([number]) => number).filter(number => mods.has(number));
+            renderForm();
+          });
+        });
+
+        dom.formRoot.querySelectorAll('[data-capability-value]').forEach(button => {
+          button.addEventListener('click', () => {
+            updateCapabilitySelection(
+              button.dataset.capabilityKey,
+              button.dataset.capabilityCode,
+              button.dataset.capabilityValue === 'yes'
+            );
+          });
+        });
+
+        dom.formRoot.querySelectorAll('[data-clear-time]').forEach(button => {
+          button.addEventListener('click', () => {
+            const key = button.dataset.clearTime;
+            stateByType[currentType][key] = '';
+            renderForm();
+          });
+        });
+      }
+
+      function updateCapabilitySelection(stateKey, code, included) {
+        const selected = new Set(stateByType[currentType][stateKey] || []);
+        const isEquipment = stateKey.toLowerCase().includes('equipment');
+        if (included) {
+          if (code === 'N') selected.clear();
+          else selected.delete('N');
+          if (!isEquipment && surveillancePrimaryCodes.includes(code)) {
+            surveillancePrimaryCodes.forEach(primaryCode => selected.delete(primaryCode));
+          }
+          if (!isEquipment) {
+            const exclusivePairs = [['B1', 'B2'], ['U1', 'U2'], ['V1', 'V2']];
+            exclusivePairs.forEach(pair => {
+              if (pair.includes(code)) pair.filter(item => item !== code).forEach(item => selected.delete(item));
+            });
+          }
+          selected.add(code);
+        } else {
+          selected.delete(code);
+        }
+        const order = isEquipment ? equipmentOrder : surveillanceOrder;
+        stateByType[currentType][stateKey] = order.filter(item => selected.has(item));
+        updateCapabilityUI(stateKey, order);
+        refresh();
+      }
+
+      function updateCapabilityUI(stateKey, order) {
+        const selected = new Set(stateByType[currentType][stateKey] || []);
+        dom.formRoot.querySelectorAll(`[data-capability-key="${stateKey}"]`).forEach(button => {
+          const included = selected.has(button.dataset.capabilityCode);
+          const isYes = button.dataset.capabilityValue === 'yes';
+          const active = isYes ? included : !included;
+          button.classList.toggle('active-yes', active && isYes);
+          button.classList.toggle('active-no', active && !isYes);
+          button.setAttribute('aria-pressed', String(active));
+        });
+        const summary = document.getElementById(`${stateKey}-summary`);
+        if (summary) {
+          const manualKey = stateKey === 'chgEquipmentCodes'
+            ? 'chgEquipmentManual'
+            : stateKey === 'chgSurveillanceCodes' ? 'chgSurveillanceManual'
+              : stateKey === 'equipmentCodes' ? 'equipmentManual' : 'surveillanceManual';
+          summary.textContent = `${order.filter(code => selected.has(code)).join('')}${clean(stateByType[currentType][manualKey])}` || '未选择';
+        }
+      }
+
+      function initializeTimeWheels() {
+        dom.formRoot.querySelectorAll('[data-time-wheel]').forEach(shell => {
+          const key = shell.dataset.timeWheel;
+          const initialValue = clean(stateByType[currentType][key]);
+          const initialHour = /^\d{4}$/.test(initialValue) ? Number(initialValue.slice(0, 2)) : 0;
+          const initialMinute = /^\d{4}$/.test(initialValue) ? Number(initialValue.slice(2, 4)) : 0;
+
+          shell.querySelectorAll('.time-wheel-column').forEach(column => {
+            const unit = column.dataset.timeUnit;
+            const initialIndex = unit === 'hour' ? initialHour : initialMinute;
+            column.dataset.ignoreScroll = 'true';
+            column.scrollTop = initialIndex * 36;
+            requestAnimationFrame(() => { column.dataset.ignoreScroll = ''; });
+
+            let scrollTimer;
+            let dragStartY = 0;
+            let dragStartScroll = 0;
+            let dragging = false;
+            let moved = false;
+
+            column.addEventListener('scroll', () => {
+              if (column.dataset.ignoreScroll) return;
+              window.clearTimeout(scrollTimer);
+              scrollTimer = window.setTimeout(() => commitTimeWheel(shell), 70);
+            }, { passive: true });
+
+            column.addEventListener('pointerdown', event => {
+              dragging = true;
+              moved = false;
+              dragStartY = event.clientY;
+              dragStartScroll = column.scrollTop;
+              column.classList.add('dragging');
+              column.setPointerCapture(event.pointerId);
+            });
+
+            column.addEventListener('pointermove', event => {
+              if (!dragging) return;
+              const delta = dragStartY - event.clientY;
+              if (Math.abs(delta) > 3) moved = true;
+              column.scrollTop = dragStartScroll + delta;
+            });
+
+            const finishDrag = event => {
+              if (!dragging) return;
+              dragging = false;
+              column.classList.remove('dragging');
+              if (column.hasPointerCapture(event.pointerId)) column.releasePointerCapture(event.pointerId);
+              if (moved) column.dataset.justDragged = 'true';
+              commitTimeWheel(shell);
+            };
+            column.addEventListener('pointerup', finishDrag);
+            column.addEventListener('pointercancel', finishDrag);
+
+            column.querySelectorAll('[data-time-value]').forEach(option => {
+              option.addEventListener('click', event => {
+                if (column.dataset.justDragged) {
+                  column.dataset.justDragged = '';
+                  event.preventDefault();
+                  return;
+                }
+                column.scrollTop = Number(option.dataset.timeValue) * 36;
+                commitTimeWheel(shell);
+              });
+            });
+          });
+        });
+      }
+
+      function commitTimeWheel(shell) {
+        const key = shell.dataset.timeWheel;
+        const columns = [...shell.querySelectorAll('.time-wheel-column')];
+        const values = columns.map(column => {
+          const max = column.dataset.timeUnit === 'hour' ? 23 : 59;
+          const index = Math.max(0, Math.min(max, Math.round(column.scrollTop / 36)));
+          column.dataset.ignoreScroll = 'true';
+          column.scrollTop = index * 36;
+          requestAnimationFrame(() => { column.dataset.ignoreScroll = ''; });
+          column.querySelectorAll('[data-time-value]').forEach(option => {
+            const active = Number(option.dataset.timeValue) === index;
+            option.classList.toggle('active', active);
+            option.setAttribute('aria-selected', String(active));
+          });
+          return String(index).padStart(2, '0');
+        });
+        const next = values.join('');
+        stateByType[currentType][key] = next;
+        const hidden = document.getElementById(key);
+        if (hidden) hidden.value = next;
+        const selected = document.getElementById(`${key}-selected`);
+        if (selected) selected.textContent = `${values[0]}:${values[1]} UTC`;
+        refresh();
+      }
+
+      function handleInput(event) {
+        const control = event.currentTarget;
+        const key = control.dataset.key;
+        if (control.type === 'checkbox') {
+          stateByType[currentType][key] = control.checked;
+          if (key === 'diverted') renderForm();
+          else refresh();
+          return;
+        }
+        const cursor = control.selectionStart;
+        const next = upper(control.value);
+        stateByType[currentType][key] = next;
+        if (control.value !== next) {
+          control.value = next;
+          if (cursor !== null) control.setSelectionRange(cursor, cursor);
+        }
+        validateControl(control, false);
+        refresh();
+      }
+
+      function validateYYMMDD(text) {
+        if (!/^\d{6}$/.test(text)) return false;
+        const year = 2000 + Number(text.slice(0, 2));
+        const month = Number(text.slice(2, 4));
+        const day = Number(text.slice(4, 6));
+        const date = new Date(Date.UTC(year, month - 1, day));
+        return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+      }
+
+      function fieldError(reference) {
+        const field = getFieldDefinition(reference);
+        const raw = stateByType[currentType][field.key];
+        const text = clean(raw);
+        const required = field.required || (field.requiredWhen && Boolean(stateByType[currentType][field.requiredWhen]));
+        if (field.id === 'pbn' && currentType === 'FPL' && ((stateByType.FPL.equipmentCodes || []).includes('R') || clean(stateByType.FPL.equipmentManual).includes('R')) && !text && !clean(stateByType.FPL.rawOther).match(/(?:^| )PBN\//)) {
+          return '编组 10 使用 R 时，编组 18 必须填写 PBN/。';
+        }
+        if (field.id === 'sts' && currentType === 'FPL' && ((stateByType.FPL.equipmentCodes || []).includes('W') || clean(stateByType.FPL.equipmentManual).includes('W')) && text === 'NONRVSM') {
+          return '编组 10 使用 W 时，编组 18 不得填写 STS/NONRVSM。';
+        }
+        if (field.id === 'chgGroup18' && currentType === 'CHG' && ((stateByType.CHG.chgEquipmentCodes || []).includes('R') || clean(stateByType.CHG.chgEquipmentManual).includes('R')) && !text.match(/(?:^| )PBN\//)) {
+          return '编组 10 使用 R 时，修改后的编组 18 必须填写 PBN/。';
+        }
+        if (field.id === 'chgGroup18' && currentType === 'CHG' && ((stateByType.CHG.chgEquipmentCodes || []).includes('W') || clean(stateByType.CHG.chgEquipmentManual).includes('W')) && /(?:^| )STS\/NONRVSM(?: |$)/.test(text)) {
+          return '编组 10 使用 W 时，修改后的编组 18 不得填写 STS/NONRVSM。';
+        }
+        if (field.id === 'levelValue') {
+          const prefix = field.key.startsWith('chg') ? 'chg' : '';
+          const keys = heightKeySet(prefix);
+          const format = clean(stateByType[currentType][keys.format]);
+          if (format === 'VFR' && !text) return '';
+          if (!text) return '请填写实际巡航高度。';
+          if (!/^\d+(?:\.\d+)?$/.test(text)) return '请输入正数高度，例如 11400。';
+          const conversion = heightConversion(text, clean(stateByType[currentType][keys.inputUnit]) || 'M', format || 'S');
+          if (conversion.error) return conversion.error;
+        }
+        if (required && !text && field.type !== 'switch') return '此项为必填项。';
+        if (!text) {
+          if (field.pairedWith && value(field.pairedWith)) return field.error || '请完成配对字段。';
+          return '';
+        }
+        if (field.pattern && !field.pattern.test(text)) return field.error || '格式不正确。';
+        if (field.dateYYMMDD && !validateYYMMDD(text)) return '请输入有效的 YYMMDD 日期。';
+        if (field.id === 'aircraftCount' && (Number(text) < 1 || Number(text) > 99)) return '数量应为 1-99。';
+        if (field.id === 'speedValue') {
+          const unitKey = field.key.startsWith('chg') ? 'chgSpeedUnit' : 'speedUnit';
+          const unit = clean(stateByType[currentType][unitKey]);
+          const expected = unit === 'M' ? 3 : 4;
+          if (!new RegExp(`^\\d{${expected}}$`).test(text)) return `${unit || '当前'}速度应填写 ${expected} 位数字。`;
+        }
+        return '';
+      }
+
+      function findFieldReference(key) {
+        const sections = messageSchemas[currentType].sections;
+        for (const section of sections) {
+          if (!section.fields || (section.mod && !(stateByType.CHG.mods || []).includes(section.mod))) continue;
+          const found = section.fields.map(getFieldReference).find(ref => ref.key === key);
+          if (found) return found;
+        }
+        return null;
+      }
+
+      function validateControl(control, show) {
+        const ref = findFieldReference(control.dataset.key);
+        if (!ref || control.type === 'checkbox') return '';
+        const error = fieldError(ref);
+        const feedback = control.parentElement.querySelector('.invalid-feedback');
+        control.classList.toggle('is-invalid', Boolean(error) && show);
+        control.classList.toggle('is-valid', !error && show && Boolean(clean(control.value)));
+        if (feedback) feedback.textContent = error;
+        return error;
+      }
+
+      function allErrors() {
+        const errors = [];
+        const visibleKeys = new Set([...dom.formRoot.querySelectorAll('[data-key]')].map(el => el.dataset.key));
+        for (const key of visibleKeys) {
+          const ref = findFieldReference(key);
+          if (ref) {
+            const error = fieldError(ref);
+            if (error) errors.push({ key, error });
+          }
+        }
+
+        const state = stateByType[currentType];
+        if (!state.ssrMode && value('ssrCode')) errors.push({ key: 'ssrMode', error: '填写 SSR 编码前请选择模式。' });
+        if (value('alternate2') && !value('alternate1')) errors.push({ key: 'alternate1', error: '填写第二备降场前应先填写第一备降场。' });
+        if (currentType === 'CHG') {
+          if (!(state.mods || []).length) errors.push({ key: 'mods', error: '请至少选择一个修订编组。' });
+          if ((state.mods || []).includes('18') && !value('chgGroup18')) errors.push({ key: 'chgGroup18', error: '修改编组 18 时必须填写修改后的完整内容。' });
+        }
+        const needsCapabilities = currentType === 'FPL' || (currentType === 'CHG' && (state.mods || []).includes('10'));
+        if (needsCapabilities) {
+          const prefix = currentType === 'CHG' ? 'chg' : '';
+          const equipmentKey = prefix ? 'chgEquipmentCodes' : 'equipmentCodes';
+          const surveillanceKey = prefix ? 'chgSurveillanceCodes' : 'surveillanceCodes';
+          const equipmentManualKey = prefix ? 'chgEquipmentManual' : 'equipmentManual';
+          const surveillanceManualKey = prefix ? 'chgSurveillanceManual' : 'surveillanceManual';
+          const equipmentCodes = state[equipmentKey] || [];
+          const surveillanceCodes = state[surveillanceKey] || [];
+          const equipmentManual = clean(state[equipmentManualKey]);
+          const surveillanceManual = clean(state[surveillanceManualKey]);
+          if (!equipmentCodes.length && !equipmentManual) errors.push({ key: equipmentKey, error: '请至少选择一项通信/导航能力，或填写手动代码。' });
+          if (!surveillanceCodes.length && !surveillanceManual) errors.push({ key: surveillanceKey, error: '请至少选择一项监视能力，或填写手动代码。' });
+          if (!equipmentCodes.some(code => ['N', 'S'].includes(code)) && !/[NS]/.test(equipmentManual)) {
+            errors.push({ key: `${equipmentKey}-ns`, error: '编组 10 规则：通信/导航代码中 N 或 S 至少选择一项。' });
+          }
+          if (!surveillanceCodes.some(code => ['N', 'A', 'C'].includes(code)) && !/[NAC]/.test(surveillanceManual)) {
+            errors.push({ key: `${surveillanceKey}-primary`, error: '编组 10 规则：监视设备至少选择一个应答机基础模式（N、A 或 C）。' });
+          }
+          const hasPbn = currentType === 'CHG'
+            ? /(?:^| )PBN\//.test(clean(state.chgGroup18))
+            : Boolean(clean(state.pbn)) || /(?:^| )PBN\//.test(clean(state.rawOther));
+          if ((equipmentCodes.includes('R') || equipmentManual.includes('R')) && !hasPbn) {
+            errors.push({ key: `${equipmentKey}-pbn`, error: '编组 10 已选择 R，编组 18 必须填写 PBN/。' });
+          }
+          const hasNonRvsm = currentType === 'CHG'
+            ? /(?:^| )STS\/NONRVSM(?: |$)/.test(clean(state.chgGroup18))
+            : clean(state.sts) === 'NONRVSM' || /(?:^| )STS\/NONRVSM(?: |$)/.test(clean(state.rawOther));
+          if ((equipmentCodes.includes('W') || equipmentManual.includes('W')) && hasNonRvsm) {
+            errors.push({ key: `${equipmentKey}-nonrvsm`, error: '编组 10 已选择 W，编组 18 不得填写 STS/NONRVSM。' });
+          }
+        }
+        return dedupeErrors(errors);
+      }
+
+      function dedupeErrors(errors) {
+        const seen = new Set();
+        return errors.filter(item => {
+          const signature = `${item.key}:${item.error}`;
+          if (seen.has(signature)) return false;
+          seen.add(signature);
+          return true;
+        });
+      }
+
+      function group7(state = stateByType[currentType]) {
+        const call = shown(clean(state.callsign), 'CALLSIGN');
+        return `${call}${state.ssrMode ? `/${clean(state.ssrMode)}${shown(clean(state.ssrCode), 'CODE')}` : ''}`;
+      }
+
+      function prefixedKey(prefix, suffix) {
+        return prefix ? `${prefix}${suffix.charAt(0).toUpperCase()}${suffix.slice(1)}` : suffix;
+      }
+
+      function aircraftGroup(prefix = '') {
+        const count = value(prefixedKey(prefix, 'aircraftCount'));
+        const type = shown(value(prefixedKey(prefix, 'aircraftType')), 'TYPE');
+        const wake = shown(value(prefixedKey(prefix, 'wake')), 'W');
+        return `${count && count !== '1' ? count : ''}${type}/${wake}`;
+      }
+
+      function speedLevel(prefix = '') {
+        const speedUnit = shown(value(prefixedKey(prefix, 'speedUnit')), 'SPEED');
+        const speed = shown(value(prefixedKey(prefix, 'speedValue')), 'VALUE');
+        const levelUnit = shown(value(prefixedKey(prefix, 'levelUnit')), 'LEVEL');
+        const rawLevel = value(prefixedKey(prefix, 'levelValue'));
+        const inputUnit = clean(stateByType[currentType][prefixedKey(prefix, 'levelInputUnit')]) || 'M';
+        let level = '';
+        if (levelUnit !== 'VFR') {
+          const conversion = rawLevel ? heightConversion(rawLevel, inputUnit, levelUnit) : null;
+          level = conversion && !conversion.error ? conversion.code : shown('', 'HEIGHT');
+        }
+        return `${speedUnit}${speed}${levelUnit}${level}`;
+      }
+
+      function destinationGroup(prefix = '') {
+        const destination = shown(value(prefixedKey(prefix, 'destinationAirport')), 'DEST');
+        const eetValue = shown(value(prefixedKey(prefix, 'eet')), 'EET');
+        const alternates = [value(prefixedKey(prefix, 'alternate1')), value(prefixedKey(prefix, 'alternate2'))].filter(Boolean);
+        return `${destination}${eetValue}${alternates.length ? ` ${alternates.join(' ')}` : ''}`;
+      }
+
+      function otherInfo(state = stateByType[currentType]) {
+        const entries = [
+          ['STS', clean(state.sts)], ['PBN', clean(state.pbn)], ['NAV', clean(state.nav)],
+          ['DOF', clean(state.dof)], ['REG', clean(state.reg)], ['EET', clean(state.boundaryEet)], ['SEL', clean(state.sel)],
+          ['PER', clean(state.per)], ['RIF', clean(state.rif)], ['RMK', clean(state.rmk)]
+        ].filter(([, entry]) => entry).map(([key, entry]) => `${key}/${entry}`);
+        if (clean(state.rawOther)) entries.push(clean(state.rawOther));
+        return entries.length ? entries.join(' ') : '0';
+      }
+
+      function basicOtherInfo(state = stateByType[currentType]) {
+        const entries = [];
+        if (clean(state.dof)) entries.push(`DOF/${clean(state.dof)}`);
+        if (clean(state.rmk)) entries.push(`RMK/${clean(state.rmk)}`);
+        return entries.length ? entries.join(' ') : '0';
+      }
+
+      function capabilityGroup(prefix = '') {
+        const state = stateByType[currentType];
+        const equipmentKey = prefix ? 'chgEquipmentCodes' : 'equipmentCodes';
+        const surveillanceKey = prefix ? 'chgSurveillanceCodes' : 'surveillanceCodes';
+        const equipmentManualKey = prefix ? 'chgEquipmentManual' : 'equipmentManual';
+        const surveillanceManualKey = prefix ? 'chgSurveillanceManual' : 'surveillanceManual';
+        const equipment = `${equipmentOrder.filter(code => (state[equipmentKey] || []).includes(code)).join('')}${clean(state[equipmentManualKey])}`;
+        const surveillance = `${surveillanceOrder.filter(code => (state[surveillanceKey] || []).includes(code)).join('')}${clean(state[surveillanceManualKey])}`;
+        return `${shown(equipment, 'EQUIPMENT')}/${shown(surveillance, 'SUR')}`;
+      }
+
+      function generateFPL() {
+        const s = stateByType.FPL;
+        const ruleType = `${shown(clean(s.flightRule), 'RULE')}${shown(clean(s.flightType), 'TYPE')}`;
+        const departure = `${shown(clean(s.departureAirport), 'DEP')}${shown(clean(s.departureTime), 'TIME')}`;
+        const route = shown(clean(s.route), 'ROUTE');
+        return `(FPL-${group7(s)}-${ruleType}\n-${aircraftGroup()}-${capabilityGroup()}\n-${departure}\n-${speedLevel()} ${route}\n-${destinationGroup()}\n-${otherInfo(s)})`;
+      }
+
+      function generateCHG() {
+        const s = stateByType.CHG;
+        const header = `(CHG-${group7(s)}-${shown(clean(s.departureAirport), 'DEP')}${shown(clean(s.referenceTime), 'EOBT')}-${shown(clean(s.destinationAirport), 'DEST')}-${basicOtherInfo(s)}`;
+        const mods = (s.mods || []).map(number => {
+          switch (number) {
+            case '8': return `8/${shown(clean(s.chgFlightRule), 'RULE')}${shown(clean(s.chgFlightType), 'TYPE')}`;
+            case '9': return `9/${aircraftGroup('chg')}`;
+            case '10': return `10/${capabilityGroup('chg')}`;
+            case '13': return `13/${shown(clean(s.chgDepartureAirport), 'DEP')}${shown(clean(s.chgDepartureTime), 'TIME')}`;
+            case '15': return `15/${speedLevel('chg')} ${shown(clean(s.chgRoute), 'ROUTE')}`;
+            case '16': return `16/${destinationGroup('chg')}`;
+            case '18': return `18/${shown(clean(s.chgGroup18), 'COMPLETE GROUP 18')}`;
+            default: return '';
+          }
+        }).filter(Boolean);
+        return `${header}${mods.length ? `-${mods.join('-')}` : '-{GROUP 22}'})`;
+      }
+
+      function generateSimple(type, timeKey) {
+        const s = stateByType[type];
+        return `(${type}-${group7(s)}-${shown(clean(s.departureAirport), 'DEP')}${shown(clean(s[timeKey]), 'TIME')}-${shown(clean(s.destinationAirport), 'DEST')}-${basicOtherInfo(s)})`;
+      }
+
+      function generateCNL() { return generateSimple('CNL', 'referenceTime'); }
+      function generateDLA() { return generateSimple('DLA', 'newEobt'); }
+      function generateDEP() { return generateSimple('DEP', 'actualDepartureTime'); }
+
+      function generateARR() {
+        const s = stateByType.ARR;
+        const departure = `${shown(clean(s.departureAirport), 'DEP')}${clean(s.referenceTime)}`;
+        const planned = s.diverted ? `-${shown(clean(s.plannedDestination), 'PLANNED DEST')}` : '';
+        const arrival = `${shown(clean(s.arrivalAirport), 'ARR')}${shown(clean(s.arrivalTime), 'TIME')}`;
+        return `(ARR-${group7(s)}-${departure}${planned}-${arrival})`;
+      }
+
+      function refresh() {
+        const message = messageSchemas[currentType].generator();
+        const errors = allErrors();
+        const valid = errors.length === 0;
+        renderTranslation();
+        dom.preview.textContent = message;
+        dom.charCount.textContent = `${message.length} CHAR / ${message.split('\n').length} LINE${message.includes('\n') ? 'S' : ''}`;
+        dom.copyBtn.disabled = !valid;
+        dom.validationStatus.classList.toggle('valid', valid);
+        dom.validationStatus.innerHTML = valid
+          ? '<i data-lucide="circle-check"></i><span>电报格式有效</span>'
+          : `<i data-lucide="circle-alert"></i><span>${errors.length} 项待完善</span>`;
+        dom.formProgress.textContent = valid ? '所有必填字段均已通过格式检查' : `还有 ${errors.length} 项需要检查`;
+        const modsError = document.getElementById('modsError');
+        if (modsError) modsError.classList.toggle('d-none', !errors.some(item => item.key === 'mods'));
+        ['equipmentCodes', 'surveillanceCodes', 'chgEquipmentCodes', 'chgSurveillanceCodes'].forEach(key => {
+          const errorElement = document.getElementById(`${key}-error`);
+          if (errorElement) errorElement.classList.toggle('d-none', !errors.some(item => item.key === key));
+        });
+        ['equipmentCodes-ns', 'equipmentCodes-pbn', 'equipmentCodes-nonrvsm', 'surveillanceCodes-primary',
+          'chgEquipmentCodes-ns', 'chgEquipmentCodes-pbn', 'chgEquipmentCodes-nonrvsm', 'chgSurveillanceCodes-primary']
+          .forEach(key => {
+            const errorElement = document.getElementById(`${key}-error`);
+            if (errorElement) errorElement.classList.toggle('d-none', !errors.some(item => item.key === key));
+          });
+        updateCapabilityUI('equipmentCodes', equipmentOrder);
+        updateCapabilityUI('surveillanceCodes', surveillanceOrder);
+        updateCapabilityUI('chgEquipmentCodes', equipmentOrder);
+        updateCapabilityUI('chgSurveillanceCodes', surveillanceOrder);
+        dom.formRoot.querySelectorAll('[data-height-input]').forEach(input => {
+          const prefix = input.dataset.heightInput || '';
+          const keys = heightKeySet(prefix);
+          const inputUnit = clean(stateByType[currentType][keys.inputUnit]) || 'M';
+          const format = clean(stateByType[currentType][keys.format]) || 'S';
+          const unitLabel = document.getElementById(`${input.id}-unit-label`);
+          const conversionLabel = document.getElementById(`${input.id}-conversion`);
+          if (unitLabel) unitLabel.textContent = inputUnit === 'FT' ? 'ft' : 'm';
+          if (conversionLabel) conversionLabel.textContent = heightConversionLabel(input.id, stateByType[currentType][keys.value], inputUnit, format);
+        });
+        dom.formRoot.querySelectorAll('[data-speed-input]').forEach(input => {
+          const prefix = input.dataset.key.startsWith('chg') ? 'chg' : '';
+          const unit = clean(stateByType[currentType][prefixedKey(prefix, 'speedUnit')]) || 'K';
+          const expected = unit === 'M' ? 3 : 4;
+          input.maxLength = expected;
+          const raw = clean(stateByType[currentType][input.dataset.key]);
+          const ref = findFieldReference(input.dataset.key);
+          const error = raw && ref ? fieldError(ref) : '';
+          const feedback = input.parentElement.querySelector('.invalid-feedback');
+          input.classList.toggle('is-invalid', Boolean(error));
+          if (feedback && error) feedback.textContent = error;
+        });
+        refreshIcons();
+      }
+
+      function cloneState(type, source = {}) {
+        const base = { ...emptyState(type), ...source };
+        ['mods', 'equipmentCodes', 'surveillanceCodes', 'chgEquipmentCodes', 'chgSurveillanceCodes'].forEach(key => {
+          base[key] = [...(source[key] || base[key] || [])];
+        });
+        return base;
+      }
+
+      function loadExample() {
+        stateByType[currentType] = cloneState(currentType, examples[currentType]);
+        renderForm();
+      }
+
+      function resetCurrent() {
+        stateByType[currentType] = emptyState(currentType);
+        renderForm();
+        const first = dom.formRoot.querySelector('input:not([type="checkbox"]), select, textarea');
+        if (first) first.focus();
+      }
+
+      function requireMatch(condition, message) {
+        if (!condition) throw new Error(message);
+      }
+
+      function parseGroup7(token, target) {
+        const parts = token.split('/');
+        requireMatch(/^[A-Z0-9]{2,7}$/.test(parts[0] || ''), '编组 7 的航空器识别标志格式不正确。');
+        target.callsign = parts[0];
+        if (parts[1]) {
+          requireMatch(/^[AC]\d{4}$/.test(parts[1]), '编组 7 的 SSR 模式或编码格式不正确，应为 A/C 加四位数字。');
+          target.ssrMode = parts[1].slice(0, 1);
+          target.ssrCode = parts[1].slice(1);
+        }
+      }
+
+      function parseAircraftGroup(token, target, prefix = '') {
+        const match = token.match(/^(\d{1,2})?([A-Z0-9]{2,4})\/([HML])$/);
+        requireMatch(match, '编组 9 的航空器数量、机型或尾流等级无法识别。');
+        target[prefixedKey(prefix, 'aircraftCount')] = '1';
+        target[prefixedKey(prefix, 'aircraftType')] = match[2];
+        target[prefixedKey(prefix, 'wake')] = match[3];
+      }
+
+      function parseCapabilityCodes(text, order, label) {
+        const sorted = [...order].sort((a, b) => b.length - a.length);
+        const result = [];
+        const unknown = [];
+        let cursor = 0;
+        while (cursor < text.length) {
+          const code = sorted.find(candidate => text.startsWith(candidate, cursor));
+          if (code) {
+            result.push(code);
+            cursor += code.length;
+            continue;
+          }
+          const start = cursor;
+          cursor += 1;
+          while (cursor < text.length && !sorted.some(candidate => text.startsWith(candidate, cursor))) cursor += 1;
+          unknown.push(text.slice(start, cursor));
+        }
+        return { known: order.filter(code => result.includes(code)), unknown: unknown.join('') };
+      }
+
+      function parseCapabilityGroup(token, target, prefix = '') {
+        const separator = token.indexOf('/');
+        requireMatch(separator > 0 && separator < token.length - 1, '编组 10 应包含通信/导航代码和监视代码。');
+        const equipmentKey = prefix ? 'chgEquipmentCodes' : 'equipmentCodes';
+        const surveillanceKey = prefix ? 'chgSurveillanceCodes' : 'surveillanceCodes';
+        const equipmentManualKey = prefix ? 'chgEquipmentManual' : 'equipmentManual';
+        const surveillanceManualKey = prefix ? 'chgSurveillanceManual' : 'surveillanceManual';
+        const equipment = parseCapabilityCodes(token.slice(0, separator), equipmentOrder, '通信/导航');
+        const surveillance = parseCapabilityCodes(token.slice(separator + 1), surveillanceOrder, '监视');
+        target[equipmentKey] = equipment.known;
+        target[surveillanceKey] = surveillance.known;
+        target[equipmentManualKey] = equipment.unknown;
+        target[surveillanceManualKey] = surveillance.unknown;
+      }
+
+      function parseDepartureGroup(token, target, timeKey, airportKey = 'departureAirport') {
+        requireMatch(/^[A-Z]{4}\d{4}$/.test(token), '编组 13 应为四字机场代码加四位 UTC 时间。');
+        target[airportKey] = token.slice(0, 4);
+        target[timeKey] = token.slice(4, 8);
+      }
+
+      function parseRouteGroup(token, target, prefix = '') {
+        const firstSpace = token.indexOf(' ');
+        requireMatch(firstSpace > 0, '编组 15 缺少航路数据。');
+        const speedAndLevel = token.slice(0, firstSpace);
+        const routeText = token.slice(firstSpace + 1).trim();
+        const speedUnit = speedAndLevel.slice(0, 1);
+        requireMatch(['K', 'N', 'M'].includes(speedUnit), '编组 15 的巡航速度单位无法识别。');
+        const speedLength = speedUnit === 'M' ? 3 : 4;
+        const speedValue = speedAndLevel.slice(1, 1 + speedLength);
+        const levelText = speedAndLevel.slice(1 + speedLength);
+        requireMatch(/^\d+$/.test(speedValue) && levelText, '编组 15 的速度或高度格式不完整。');
+        target[prefixedKey(prefix, 'speedUnit')] = speedUnit;
+        target[prefixedKey(prefix, 'speedValue')] = speedValue;
+        if (levelText === 'VFR') {
+          target[prefixedKey(prefix, 'levelUnit')] = 'VFR';
+          target[prefixedKey(prefix, 'levelInputUnit')] = 'M';
+          target[prefixedKey(prefix, 'levelValue')] = '';
+        } else {
+          const format = levelText.slice(0, 1);
+          requireMatch(['S', 'M', 'F', 'A'].includes(format), '编组 15 的巡航高度单位无法识别。');
+          const encoded = levelText.slice(1);
+          const digits = ['S', 'M'].includes(format) ? 4 : 3;
+          requireMatch(new RegExp(`^\\d{${digits}}$`).test(encoded), `编组 15 的 ${format} 高度应为 ${digits} 位数字。`);
+          const inputUnit = ['S', 'M'].includes(format) ? 'M' : 'FT';
+          const actual = Number(encoded) * (inputUnit === 'M' ? 10 : 100);
+          target[prefixedKey(prefix, 'levelUnit')] = format;
+          target[prefixedKey(prefix, 'levelInputUnit')] = inputUnit;
+          target[prefixedKey(prefix, 'levelValue')] = String(actual);
+        }
+        target[prefixedKey(prefix, 'route')] = routeText;
+      }
+
+      function parseDestinationGroup(token, target, prefix = '') {
+        const pieces = token.trim().split(/\s+/);
+        requireMatch(/^[A-Z]{4}\d{4}$/.test(pieces[0] || ''), '编组 16 应以目的地机场和预计总飞行时间开始。');
+        target[prefixedKey(prefix, 'destinationAirport')] = pieces[0].slice(0, 4);
+        target[prefixedKey(prefix, 'eet')] = pieces[0].slice(4, 8);
+        if (pieces[1]) target[prefixedKey(prefix, 'alternate1')] = pieces[1];
+        if (pieces[2]) target[prefixedKey(prefix, 'alternate2')] = pieces[2];
+      }
+
+      function parseOtherInfo(text, target) {
+        if (!text || text === '0') return;
+        const matches = [...text.matchAll(/(?:^| )([A-Z]{2,5})\//g)];
+        if (!matches.length) {
+          target.rawOther = text;
+          return;
+        }
+        const mapping = {
+          STS: 'sts', PBN: 'pbn', NAV: 'nav', DOF: 'dof', REG: 'reg', EET: 'boundaryEet',
+          SEL: 'sel', PER: 'per', RIF: 'rif', RMK: 'rmk'
+        };
+        const unsupported = [];
+        matches.forEach((match, index) => {
+          const tag = match[1];
+          const start = match.index + match[0].length;
+          const end = index + 1 < matches.length ? matches[index + 1].index : text.length;
+          const content = text.slice(start, end).trim();
+          if (mapping[tag]) target[mapping[tag]] = content;
+          else unsupported.push(`${tag}/${content}`);
+        });
+        if (unsupported.length) target.rawOther = unsupported.join(' ');
+      }
+
+      function parseFPL(segments) {
+        requireMatch(segments.length >= 9, 'FPL 编组数量不足。');
+        const state = emptyState('FPL');
+        parseGroup7(segments[1], state);
+        requireMatch(/^[IVYZ][SGNMX]$/.test(segments[2]), '编组 8 的飞行规则或飞行种类无法识别。');
+        state.flightRule = segments[2][0];
+        state.flightType = segments[2][1];
+        parseAircraftGroup(segments[3], state);
+        parseCapabilityGroup(segments[4], state);
+        parseDepartureGroup(segments[5], state, 'departureTime');
+        parseRouteGroup(segments[6], state);
+        parseDestinationGroup(segments[7], state);
+        parseOtherInfo(segments.slice(8).join('-'), state);
+        return state;
+      }
+
+      function parseCHG(segments) {
+        requireMatch(segments.length >= 6, 'CHG 编组数量不足。');
+        const state = emptyState('CHG');
+        parseGroup7(segments[1], state);
+        parseDepartureGroup(segments[2], state, 'referenceTime');
+        requireMatch(/^[A-Z]{4}$/.test(segments[3]), 'CHG 的目的地机场格式不正确。');
+        state.destinationAirport = segments[3];
+        parseOtherInfo(segments[4], state);
+        state.mods = [];
+        for (let index = 5; index < segments.length; index += 1) {
+          const match = segments[index].match(/^(8|9|10|13|15|16|18)\/(.*)$/);
+          requireMatch(match, `无法识别 CHG 修订数据“${segments[index]}”。`);
+          const number = match[1];
+          let data = match[2];
+          if (number === '18' && index + 1 < segments.length) {
+            data = [data, ...segments.slice(index + 1)].join('-');
+            index = segments.length;
+          }
+          state.mods.push(number);
+          if (number === '8') {
+            requireMatch(/^[IVYZ][SGNMX]$/.test(data), '修订编组 8 的格式不正确。');
+            state.chgFlightRule = data[0];
+            state.chgFlightType = data[1];
+          } else if (number === '9') parseAircraftGroup(data, state, 'chg');
+          else if (number === '10') parseCapabilityGroup(data, state, 'chg');
+          else if (number === '13') parseDepartureGroup(data, state, 'chgDepartureTime', 'chgDepartureAirport');
+          else if (number === '15') parseRouteGroup(data, state, 'chg');
+          else if (number === '16') parseDestinationGroup(data, state, 'chg');
+          else if (number === '18') state.chgGroup18 = data;
+        }
+        return state;
+      }
+
+      function parseSimple(type, segments, timeKey) {
+        requireMatch(segments.length >= 5, `${type} 编组数量不足。`);
+        const state = emptyState(type);
+        parseGroup7(segments[1], state);
+        parseDepartureGroup(segments[2], state, timeKey);
+        requireMatch(/^[A-Z]{4}$/.test(segments[3]), `${type} 的目的地机场格式不正确。`);
+        state.destinationAirport = segments[3];
+        parseOtherInfo(segments.slice(4).join('-'), state);
+        return state;
+      }
+
+      function parseARR(segments) {
+        requireMatch(segments.length === 4 || segments.length === 5, 'ARR 应包含正常落地或备降/返航所需的编组。');
+        const state = emptyState('ARR');
+        parseGroup7(segments[1], state);
+        requireMatch(/^[A-Z]{4}(\d{4})?$/.test(segments[2]), 'ARR 的起飞机场或 EOBT 格式不正确。');
+        state.departureAirport = segments[2].slice(0, 4);
+        state.referenceTime = segments[2].slice(4);
+        const arrivalToken = segments[segments.length - 1];
+        requireMatch(/^[A-Z]{4}\d{4}$/.test(arrivalToken), 'ARR 的落地机场或时间格式不正确。');
+        state.arrivalAirport = arrivalToken.slice(0, 4);
+        state.arrivalTime = arrivalToken.slice(4);
+        if (segments.length === 5) {
+          requireMatch(/^[A-Z]{4}$/.test(segments[3]), 'ARR 的原计划目的地格式不正确。');
+          state.diverted = true;
+          state.plannedDestination = segments[3];
+        }
+        return state;
+      }
+
+      function parseTelegram(rawText) {
+        const normalized = clean(rawText);
+        requireMatch(normalized.startsWith('(') && normalized.endsWith(')'), '电报必须以英文括号包围。');
+        const body = normalized.slice(1, -1).trim();
+        const segments = body.split('-').map(segment => segment.trim());
+        const type = segments[0];
+        requireMatch(messageSchemas[type], `暂不支持 ${type || '未知'} 类型电报。`);
+        let state;
+        if (type === 'FPL') state = parseFPL(segments);
+        else if (type === 'CHG') state = parseCHG(segments);
+        else if (type === 'CNL') state = parseSimple(type, segments, 'referenceTime');
+        else if (type === 'DLA') state = parseSimple(type, segments, 'newEobt');
+        else if (type === 'DEP') state = parseSimple(type, segments, 'actualDepartureTime');
+        else state = parseARR(segments);
+        return { type, state };
+      }
+
+      function setDecodeStatus(message, kind = '') {
+        dom.decodeStatus.textContent = message;
+        dom.decodeStatus.classList.remove('success', 'error');
+        if (kind) dom.decodeStatus.classList.add(kind);
+      }
+
+      function decodeTelegram() {
+        try {
+          const result = parseTelegram(dom.decodeInput.value);
+          currentType = result.type;
+          stateByType[currentType] = cloneState(currentType, result.state);
+          renderForm();
+          setDecodeStatus(`已解读 ${currentType} 电报并回填表单，可继续修改后重新生成。`, 'success');
+        } catch (error) {
+          setDecodeStatus(error.message || '无法解读该电报，请检查格式。', 'error');
+        }
+      }
+
+      async function pasteTelegram() {
+        try {
+          const text = await navigator.clipboard.readText();
+          requireMatch(text.trim(), '剪贴板中没有可读取的电报文本。');
+          dom.decodeInput.value = text;
+          setDecodeStatus('已从剪贴板读取，点击“一键解读”回填表单。');
+        } catch (error) {
+          setDecodeStatus('无法读取剪贴板，请手动粘贴后再解读。', 'error');
+          dom.decodeInput.focus();
+        }
+      }
+
+      async function copyMessage() {
+        if (dom.copyBtn.disabled) return;
+        try {
+          await navigator.clipboard.writeText(dom.preview.textContent);
+        } catch (_) {
+          const area = document.createElement('textarea');
+          area.value = dom.preview.textContent;
+          area.style.position = 'fixed';
+          area.style.opacity = '0';
+          document.body.appendChild(area);
+          area.select();
+          document.execCommand('copy');
+          area.remove();
+        }
+        const toast = bootstrap.Toast.getOrCreateInstance(document.getElementById('copyToast'), { delay: 1900 });
+        toast.show();
+      }
+
+      function escapeHtml(valueText) {
+        return String(valueText).replace(/[&<>'"]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[character]));
+      }
+
+      function refreshIcons() {
+        if (window.lucide) window.lucide.createIcons({ attrs: { 'stroke-width': 1.8 } });
+      }
+
+      function updateClock() {
+        const now = new Date();
+        dom.utcClock.textContent = `UTC ${String(now.getUTCHours()).padStart(2, '0')}:${String(now.getUTCMinutes()).padStart(2, '0')}:${String(now.getUTCSeconds()).padStart(2, '0')}`;
+      }
+
+      dom.typeSwitcher.addEventListener('click', event => {
+        const button = event.target.closest('[data-type]');
+        if (!button || button.dataset.type === currentType) return;
+        currentType = button.dataset.type;
+        renderForm();
+      });
+      dom.exampleBtn.addEventListener('click', loadExample);
+      dom.resetBtn.addEventListener('click', resetCurrent);
+      dom.copyBtn.addEventListener('click', copyMessage);
+      dom.decodeBtn.addEventListener('click', decodeTelegram);
+      dom.pasteBtn.addEventListener('click', pasteTelegram);
+      dom.exampleRoot.addEventListener('click', event => {
+        if (event.target.closest('[data-load-example]')) loadExample();
+      });
+      dom.decodeInput.addEventListener('keydown', event => {
+        if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+          event.preventDefault();
+          decodeTelegram();
+        }
+      });
+      dom.form.addEventListener('submit', event => event.preventDefault());
+
+      stateByType.FPL = cloneState('FPL', examples.FPL);
+      renderForm();
+      updateClock();
+      setInterval(updateClock, 1000);
+    })();
+  </script>
+</body>
+</html>
